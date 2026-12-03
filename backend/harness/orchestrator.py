@@ -1,0 +1,142 @@
+"""Layer 3: the agent runtime.
+
+Runs the model <-> tools loop under turn and tool-call budgets, executes
+every tool call the model issues in one turn (recording them as a parallel
+group), feeds results and errors back, and records a trajectory for the
+grader. Every model gets exactly the same loop.
+
+Multi-agent handoffs (orchestrator -> worker) are added in Phase 4. Each
+worker is another run_agent call with its own role and parent span.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+from .adapters import ModelAdapter
+from .telemetry import Telemetry
+from .tools import ToolRegistry
+
+SYSTEM_PROMPT = (
+    "You are an operations agent with access to tools. Complete the user's request by calling "
+    "tools. Read every tool result and error carefully and adapt: errors explain what to fix. "
+    "Never invent identifiers or values; get them from tool results. If the request is ambiguous "
+    "or breaks policy, say so instead of acting. When finished, reply with a short final answer "
+    "and no tool calls."
+)
+
+SIMULATED_TOOL_LATENCY_S = 0.04
+
+
+@dataclass
+class Step:
+    turn: int
+    group: int            # calls with the same group were issued in one model turn
+    tool: str
+    args: dict[str, Any]
+    ok: bool
+    status: int
+    injected: bool
+    hallucinated: bool
+    parse_error: bool
+    result: dict[str, Any]
+
+
+@dataclass
+class Trajectory:
+    agent_role: str
+    model: str
+    steps: list[Step] = field(default_factory=list)
+    final_text: str | None = None
+    turns: int = 0
+    stop_reason: str = "unknown"   # final | max_turns | max_tool_calls | adapter_error
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
+    model_latency_s: float = 0.0
+    error: str | None = None
+
+
+def run_agent(
+    adapter: ModelAdapter,
+    registry: ToolRegistry,
+    prompt: str,
+    budgets: dict[str, int],
+    tel: Telemetry,
+    agent_role: str = "orchestrator",
+    parent_span: str | None = None,
+) -> Trajectory:
+    max_turns = budgets.get("max_turns", 12)
+    max_calls = budgets.get("max_tool_calls", 20)
+    traj = Trajectory(agent_role=agent_role, model=adapter.name)
+    tools = registry.schemas()
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": prompt},
+    ]
+
+    agent_span = tel.start("agent", agent_role, parent=parent_span, model=adapter.name)
+    tel.message(agent_span, "user", prompt)
+
+    for turn in range(1, max_turns + 1):
+        traj.turns = turn
+        llm_span = tel.start("llm", f"{adapter.name} · turn {turn}", parent=agent_span, turn=turn)
+        try:
+            out = adapter.complete(messages, tools)
+        except Exception as e:  # provider/network errors end the run. They are not model failures.
+            tel.end(llm_span, status="error", error=str(e))
+            traj.stop_reason, traj.error = "adapter_error", f"{type(e).__name__}: {e}"
+            break
+        if out.simulated:
+            tel.advance(out.latency_s)
+        traj.input_tokens += out.input_tokens
+        traj.output_tokens += out.output_tokens
+        traj.cost_usd += out.cost_usd
+        traj.model_latency_s += out.latency_s
+        tok_s = round(out.output_tokens / out.latency_s, 1) if out.latency_s else None
+        tel.end(llm_span, input_tokens=out.input_tokens, output_tokens=out.output_tokens,
+                latency_s=out.latency_s, tok_s=tok_s, n_tool_calls=len(out.tool_calls),
+                simulated=out.simulated)
+        if out.text:
+            tel.message(llm_span, "assistant", out.text)
+        messages.append(out.to_message())
+
+        if not out.tool_calls:
+            traj.final_text = out.text
+            traj.stop_reason = "final"
+            break
+
+        for call in out.tool_calls:
+            if len(traj.steps) >= max_calls:
+                traj.stop_reason = "max_tool_calls"
+                break
+            tspan = tel.start("tool", call.name, parent=llm_span, args=call.arguments,
+                              parallel=len(out.tool_calls) > 1)
+            if call.parse_error:
+                ok, result = False, {"status": 422, "error": call.parse_error}
+                meta = {"status": 422, "injected": False, "hallucinated": False}
+            else:
+                ok, result, meta = registry.call(call.name, call.arguments)
+            if out.simulated:
+                tel.advance(SIMULATED_TOOL_LATENCY_S)
+            if not ok:
+                tel.tool_error(tspan, meta["status"], result, meta["injected"])
+            tel.end(tspan, status="ok" if ok else "error", http_status=meta["status"], result=result)
+
+            traj.steps.append(Step(
+                turn=turn, group=turn, tool=call.name, args=call.arguments, ok=ok,
+                status=meta["status"], injected=meta["injected"], hallucinated=meta["hallucinated"],
+                parse_error=bool(call.parse_error), result=result,
+            ))
+            messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
+
+        if traj.stop_reason == "max_tool_calls":
+            break
+    else:
+        traj.stop_reason = "max_turns"
+
+    tel.end(agent_span, status="ok" if traj.stop_reason == "final" else "error",
+            stop_reason=traj.stop_reason, turns=traj.turns, tool_calls=len(traj.steps))
+    return traj

@@ -1,0 +1,10 @@
+# Core (required for the offline vertical slice)
+pyyaml>=6.0
+fastapi>=0.110
+uvicorn[standard]>=0.29
+sse-starlette>=2.0
+
+# Optional: real model providers via one unified interface.
+# Install to run Ergo (Bedrock) / Claude / GPT / OpenRouter / local vLLM.
+# litellm>=1.40
+# boto3>=1.34

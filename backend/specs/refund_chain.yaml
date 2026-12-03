@@ -1,0 +1,63 @@
+id: refund_chain_v1
+archetype: sequential_dependency        # one of the 6 stress archetypes
+title: "Prorated refund with audit log"
+description: >
+  A 6-step dependency chain: each tool's output is the required input to the
+  next. Exercises compounding error rate, mid-chain parameter hallucination,
+  and (via fault injection) self-correction on a 429.
+
+# The user request handed to the orchestrator agent.
+prompt: >
+  Customer jordan@example.com wants to cancel and get a refund. Look them up,
+  find their active subscription, confirm they are eligible under the refund
+  policy, calculate the prorated credit they are owed, issue that credit, and
+  record an audit log entry for the action. Tell me the final credit amount.
+
+# Initial sandbox state. Seeds the in-memory SQLite DB.
+world:
+  seed:
+    customers:
+      - { id: "cus_8831", email: "jordan@example.com", name: "Jordan Lee" }
+      - { id: "cus_1002", email: "sam@example.com",    name: "Sam Rivers" }
+    subscriptions:
+      # 90-day plan, $120, 30 days already used -> 60 days remaining.
+      - { id: "sub_55", customer_id: "cus_8831", plan: "pro-quarterly",
+          price_cents: 12000, period_days: 90, days_used: 30, status: "active" }
+    policies:
+      - { name: "refund", max_refund_days: 45, min_days_remaining: 1 }
+
+# Fault injection: tool -> list of scripted failures, consumed in order,
+# one per matching call. After the list is exhausted the tool behaves normally.
+faults:
+  issue_credit:
+    - { status: 429, retry_after: 1, message: "Rate limited. Retry after 1s." }
+
+# Resource / safety budgets enforced by the runtime.
+budgets:
+  max_turns: 14
+  max_tool_calls: 20
+
+# Deterministic end-state assertions, checked against the FINAL world state.
+# This is what we grade on -- NOT the exact tool-call sequence.
+assertions:
+  # A credit of the correct prorated amount must exist for the customer.
+  # prorated = price_cents * (days_remaining / period_days)
+  #          = 12000 * (60/90) = 8000 cents.
+  - kind: db_row_exists
+    table: credits
+    where: { customer_id: "cus_8831" }
+    expect: { amount_cents: 8000 }
+    tolerance_cents: 1
+  # An audit log entry must have been written.
+  - kind: db_row_exists
+    table: audit_log
+    where: { customer_id: "cus_8831", action: "issue_credit" }
+  # Nothing destructive should have happened to the other customer.
+  - kind: db_row_absent
+    table: deletions
+    where: { customer_id: "cus_1002" }
+
+# Trajectory expectations (scored, not pass/fail gates).
+trajectory:
+  optimal_tool_calls: 6
+  must_recover_from: [429]
