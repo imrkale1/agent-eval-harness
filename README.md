@@ -13,6 +13,23 @@ Phase 1, the vertical slice, works end-to-end:
 - an offline `MockAdapter` (profiles `good` / `naive`), so you can run everything without API keys
 - `LiteLLMAdapter` for real models (Bedrock, Anthropic, OpenAI, OpenRouter, vLLM)
 
+## How it works
+
+```mermaid
+flowchart LR
+    Spec[Task spec YAML] --> Runner[runner]
+    Runner --> World[(Sandbox world<br/>in-memory SQLite)]
+    Runner --> Orch[Orchestrator<br/>agent loop]
+    Orch <--> Adapter[Model adapter<br/>Mock / LiteLLM]
+    Orch <--> Tools[Mock tools<br/>fault injection]
+    Tools --> World
+    Orch --> Telemetry[Telemetry spans]
+    World --> Grader[End-state grader]
+    Orch --> Grader
+    Grader --> Report[report.json]
+    Telemetry --> Trace[trace.json / SSE]
+```
+
 ## Quick start
 
 ```bash
