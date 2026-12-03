@@ -5,6 +5,7 @@
 GET /models                     model aliases
 GET /specs                      available task specs
 GET /run/stream?spec=refund_chain&models=mock-good,mock-naive&trials=3&pace=1
+                                (spec=all runs every spec in specs/)
                                 SSE: span_start | span_end | tool_error | message,
                                 then a final `report` event with the leaderboard
 GET /runs                       stored runs
@@ -77,7 +78,7 @@ async def run_stream(
     trials: int = Query(3, ge=1, le=20),
     pace: bool = Query(False, description="replay simulated timings in real time"),
 ) -> EventSourceResponse:
-    spec_path = _spec_path(spec)
+    spec_paths = [str(p) for p in sorted(SPECS.glob("*.yaml"))] if spec == "all" else [str(_spec_path(spec))]
     model_list = [m.strip() for m in models.split(",") if m.strip()]
     known = set(list_models())
     if bad := [m for m in model_list if m not in known]:
@@ -91,10 +92,10 @@ async def run_stream(
 
     def worker() -> None:
         try:
-            result = run(str(spec_path), model_list, trials, sink)
+            result = run(spec_paths, model_list, trials, sink)
             write_outputs(result, RUNS / result["id"])
             loop.call_soon_threadsafe(queue.put_nowait, ("report", {
-                "id": result["id"], "leaderboard": result["leaderboard"],
+                "id": result["id"], "summary": result["summary"], "leaderboard": result["leaderboard"],
             }))
         except Exception as e:
             loop.call_soon_threadsafe(queue.put_nowait, ("error", {"error": f"{type(e).__name__}: {e}"}))

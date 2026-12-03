@@ -19,11 +19,12 @@ def list_models() -> list[str]:
     return ["mock-good", "mock-naive", *real]
 
 
-def get_adapter(alias: str) -> ModelAdapter:
+def get_adapter(alias: str, policy: str | None = None) -> ModelAdapter:
+    """`policy` selects the scripted behaviour for mock models. Real models ignore it."""
     if alias in ("mock", "mock-good"):
-        return MockAdapter("good")
+        return MockAdapter("good", policy)
     if alias == "mock-naive":
-        return MockAdapter("naive")
+        return MockAdapter("naive", policy)
 
     registry = yaml.safe_load(MODELS_FILE.read_text()) or {}
     if alias not in registry:

@@ -32,8 +32,9 @@ SIMULATED_TOOL_LATENCY_S = 0.04
 
 @dataclass
 class Step:
+    agent: str            # role of the agent that made the call
     turn: int
-    group: int            # calls with the same group were issued in one model turn
+    group: int            # calls with the same (agent, group) were issued in one model turn
     tool: str
     args: dict[str, Any]
     ok: bool
@@ -57,6 +58,30 @@ class Trajectory:
     cost_usd: float = 0.0
     model_latency_s: float = 0.0
     error: str | None = None
+    children: list["Trajectory"] = field(default_factory=list)  # worker agents (handoffs)
+
+    def all_steps(self) -> list[Step]:
+        """This agent's steps plus every worker's steps, in execution order."""
+        out = []
+        for s in self.steps:
+            out.append(s)
+            for child in self.children:
+                if child.parent_step is s:
+                    out.extend(child.all_steps())
+        return out
+
+    def total_turns(self) -> int:
+        return self.turns + sum(c.total_turns() for c in self.children)
+
+    def totals(self) -> dict[str, float]:
+        t = {"input_tokens": self.input_tokens, "output_tokens": self.output_tokens,
+             "cost_usd": self.cost_usd, "model_latency_s": self.model_latency_s}
+        for c in self.children:
+            for k, v in c.totals().items():
+                t[k] += v
+        return t
+
+    parent_step: Step | None = None  # the delegate call that spawned this worker
 
 
 def run_agent(
@@ -67,13 +92,17 @@ def run_agent(
     tel: Telemetry,
     agent_role: str = "orchestrator",
     parent_span: str | None = None,
+    context: str | None = None,
 ) -> Trajectory:
+    """Run one agent to completion. `context` (e.g. a policy document) is appended to the
+    system prompt, identically for every model."""
     max_turns = budgets.get("max_turns", 12)
     max_calls = budgets.get("max_tool_calls", 20)
     traj = Trajectory(agent_role=agent_role, model=adapter.name)
     tools = registry.schemas()
+    system = SYSTEM_PROMPT + (f"\n\n{context.strip()}" if context else "")
     messages: list[dict[str, Any]] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": system},
         {"role": "user", "content": prompt},
     ]
 
@@ -126,7 +155,7 @@ def run_agent(
             tel.end(tspan, status="ok" if ok else "error", http_status=meta["status"], result=result)
 
             traj.steps.append(Step(
-                turn=turn, group=turn, tool=call.name, args=call.arguments, ok=ok,
+                agent=agent_role, turn=turn, group=turn, tool=call.name, args=call.arguments, ok=ok,
                 status=meta["status"], injected=meta["injected"], hallucinated=meta["hallucinated"],
                 parse_error=bool(call.parse_error), result=result,
             ))

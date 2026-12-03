@@ -1,5 +1,6 @@
 id: refund_chain_v1
 archetype: sequential_dependency        # one of the 6 stress archetypes
+toolset: refund                         # harness/tools/refund.py (schema + tools)
 title: "Prorated refund with audit log"
 description: >
   A 6-step dependency chain: each tool's output is the required input to the
