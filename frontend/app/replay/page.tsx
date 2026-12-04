@@ -7,6 +7,7 @@ import { GraderPanel } from "@/components/grader/GraderPanel";
 import { AgentGraph } from "@/components/graph/AgentGraph";
 import { LiveForm } from "@/components/live/LiveForm";
 import { TrialSelect } from "@/components/picker/TrialSelect";
+import { RoutingLane } from "@/components/routing/RoutingLane";
 import { Scrubber } from "@/components/scrubber/Scrubber";
 import { EventStream } from "@/components/stream/EventStream";
 import { SpanTimeline } from "@/components/timeline/SpanTimeline";
@@ -52,6 +53,7 @@ export default function ReplayPage() {
             <>
               <TrialHeader />
               <Scrubber />
+              <RoutingLane />
               <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
                 <div className="h-[520px]">
                   <AgentGraph />
