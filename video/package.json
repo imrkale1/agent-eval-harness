@@ -5,7 +5,7 @@
   "scripts": {
     "start": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts Launch out/launch.mp4",
-    "still": "remotion still src/index.ts Launch out/poster.png --frame=840",
+    "still": "remotion still src/index.ts Launch out/poster.png --frame=1050",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -2,6 +2,16 @@
 
 # Agent Eval Harness
 
+<p align="center">
+  <a href="https://youtu.be/3xUHOpIfq44"><img src="docs/video/launch-preview.gif" alt="Agent Eval Harness explainer: a router sends each step to a fast or strong model" width="720"></a>
+  <br><b><a href="https://youtu.be/3xUHOpIfq44">Watch the 1-minute explainer on YouTube</a></b>
+</p>
+
+<p align="center">
+  <img src="docs/video/ui-tour.gif" alt="Dashboard tour: leaderboard, replay, routing lane, overview" width="720">
+  <br><sub>The dashboard: leaderboard, replay, routing lane and overview.</sub>
+</p>
+
 Benchmark **tool calling and multi-agent orchestration** across LLMs: Amazon Ergo, Claude, GPT, and open-weight models. Each run is graded on the **final state of a sandboxed world**, not on matching an exact tool-call script.
 
 See **[docs/PLAN.md](docs/PLAN.md)** for the architecture, test archetypes, metrics, and timeline.
@@ -44,6 +54,25 @@ The screenshots below come from a real harness run on the **offline mock models*
 ![Overview](docs/screenshots/overview.png)
 
 The dashboard lives in `frontend/` (PR in review). Run `npm run dev` there to replay any `trace.json`.
+
+## Explainer video
+
+A 59-second explainer with voiceover ([YouTube](https://youtu.be/3xUHOpIfq44), or the file at [`docs/video/launch-paper.mp4`](docs/video/launch-paper.mp4)), plus a 13-second silent [UI tour](docs/video/ui-tour.mp4) of the dashboard. It is built as paper cut-out animation with [Remotion](https://www.remotion.dev) in `video/`. It walks through the router, the harness, the numbers and the five-contestant race. Every number comes from the harness run above (scripted reference agents, no real models yet).
+
+| | |
+|---|---|
+| ![Routing](docs/screenshots/paper-route.jpg) | ![Race](docs/screenshots/paper-race.jpg) |
+| A router sends each step to the fast or strong model; a 429 bounces the call and escalates it | The five contestants race across the 8 tasks |
+| ![Stats](docs/screenshots/paper-stats.jpg) | ![Leaderboard](docs/screenshots/paper-table.jpg) |
+| By the numbers | Final leaderboard |
+
+```bash
+cd video && npm install
+npx remotion studio src/entry-paper.ts                            # preview in Remotion Studio
+npx remotion render src/entry-paper.ts LaunchPaper out/launch.mp4 # render the paper-style cut
+```
+
+Rendering gives a silent video; the committed MP4 has the narration added.
 
 ## How it works
 
