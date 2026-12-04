@@ -3,8 +3,8 @@ import { AbsoluteFill, Img, Sequence, interpolate, spring, staticFile, useCurren
 import race from "./race.json";
 
 export const FPS = 30;
-const S = { hook: 150, route: 270, harness: 180, race: 270, ui: 180, outro: 150 };
-export const TOTAL = S.hook + S.route + S.harness + S.race + S.ui + S.outro;
+const S = { hook: 225, route: 306, harness: 226, stats: 336, race: 350, table: 245, ui: 217, outro: 210 };
+export const TOTAL = S.hook + S.route + S.harness + S.stats + S.race + S.table + S.ui + S.outro;
 
 const C = { bg: "#0b1020", panel: "#151a2e", line: "rgba(255,255,255,0.10)", text: "#f8fafc", mute: "#94a3b8",
   fast: "#14d4b0", strong: "#a78bfa", blue: "#38bdf8", amber: "#fbbf24", red: "#f87171", green: "#34d399" };
@@ -184,12 +184,20 @@ const Harness: React.FC = () => {
 
 /* ---------------------------------------------------------------- 4. race */
 const NAMES: Record<string, string> = {
-  "mock-good": "mock-good (scripted, correct)",
-  "mock-naive": "mock-naive (scripted, makes the mistake)",
+  "mock-good": "reference agent: correct",
+  "mock-naive": "reference agent: naive",
   "system:escalate:mock-naive:mock-good": "router: escalate on error",
   "system:strong:mock-naive:mock-good": "router: always strong",
   "system:fast:mock-naive:mock-good": "router: always fast",
 };
+const SHORT: Record<string, string> = {
+  "mock-good": "Reference: correct",
+  "mock-naive": "Reference: naive",
+  "system:escalate:mock-naive:mock-good": "Router: escalate",
+  "system:strong:mock-naive:mock-good": "Router: always strong",
+  "system:fast:mock-naive:mock-good": "Router: always fast",
+};
+const NOTE = "Harness validation run with scripted reference agents. Real-model results next.";
 const RACE_COL = [C.blue, "#fb923c", C.fast, "#fbbf24", "#f472b6"];
 const ROUNDS = race.rounds.length;
 const cum = (model: string, r: number) => {
@@ -232,8 +240,85 @@ const Race: React.FC = () => {
         })}
       </div>
       <div style={{ position: "absolute", left: 96, right: 96, bottom: 56, fontSize: 24, color: C.mute, ...rise(f, 20) }}>
-        Simulated run on offline mock agents (no API keys). It shows how the harness grades and compares, not how real models perform.
+        {NOTE}
       </div>
+    </Scene>
+  );
+};
+
+/* --------------------------------------------------------------- stats */
+const STATS = [
+  { n: 8, label: "tasks", sub: "one per scenario" },
+  { n: 6, label: "stress archetypes", sub: "chains to guardrails" },
+  { n: 138, label: "tools", sub: "58 are decoys" },
+  { n: 50, label: "end-state checks", sub: "graded on world state" },
+  { n: 120, label: "graded trials", sub: "5 contestants x 8 tasks x 3" },
+  { n: 31, label: "tests passing", sub: "every task must discriminate" },
+];
+
+const Stats: React.FC = () => {
+  const f = useCurrentFrame();
+  return (
+    <Scene len={S.stats}>
+      <Title sub="What the harness covers today">By the numbers</Title>
+      <div style={{ position: "absolute", left: 96, right: 96, top: 290, display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 28 }}>
+        {STATS.map((st, i) => {
+          const start = 14 + i * 9;
+          const v = Math.round(interpolate(f, [start, start + 36], [0, st.n], { ...clamp, easing: ease }));
+          return (
+            <div key={st.label} style={{ padding: "34px 36px", borderRadius: 22, background: C.panel, border: `2px solid ${C.line}`, ...rise(f, start, 14) }}>
+              <div style={{ fontSize: 96, fontWeight: 800, letterSpacing: -2, fontFamily: MONO, color: C.blue }}>{v}</div>
+              <div style={{ fontSize: 34, fontWeight: 700, marginTop: 4 }}>{st.label}</div>
+              <div style={{ fontSize: 24, color: C.mute, marginTop: 6 }}>{st.sub}</div>
+            </div>
+          );
+        })}
+      </div>
+    </Scene>
+  );
+};
+
+/* --------------------------------------------------------------- table */
+const pct = (v: number | null | undefined) => (v === null || v === undefined ? "–" : `${Math.round(v * 100)}%`);
+const TABLE = [
+  { m: "mock-good", p1: 1.0, pk: 1.0, eff: 0.932, rec: 1.0 },
+  { m: "system:strong:mock-naive:mock-good", p1: 1.0, pk: 1.0, eff: 0.932, rec: 1.0 },
+  { m: "system:escalate:mock-naive:mock-good", p1: 0.375, pk: 0.375, eff: 0.744, rec: 0.533 },
+  { m: "mock-naive", p1: 0.0, pk: 0.0, eff: null, rec: 0.0 },
+  { m: "system:fast:mock-naive:mock-good", p1: 0.0, pk: 0.0, eff: null, rec: 0.0 },
+];
+const Table: React.FC = () => {
+  const f = useCurrentFrame();
+  const cols = [["pass@1", 170], ["pass^3", 170], ["step efficiency", 250], ["fault recovery", 250]] as const;
+  return (
+    <Scene len={S.table}>
+      <Title sub="8 tasks x 3 trials each, graded on the final world state">The leaderboard</Title>
+      <div style={{ position: "absolute", left: 96, right: 96, top: 270, borderRadius: 22, background: C.panel, border: `2px solid ${C.line}`, padding: "20px 32px", ...rise(f, 8) }}>
+        <div style={{ display: "flex", alignItems: "center", padding: "10px 0 16px", color: C.mute, fontSize: 24, fontFamily: MONO, borderBottom: `2px solid ${C.line}` }}>
+          <div style={{ flex: 1 }}>contestant</div>
+          {cols.map(([c, w]) => <div key={c} style={{ width: w, textAlign: "right" }}>{c}</div>)}
+        </div>
+        {TABLE.map((r, i) => {
+          const o = interpolate(f, [24 + i * 12, 38 + i * 12], [0, 1], clamp);
+          const col = r.pk >= 0.99 ? C.green : r.pk > 0 ? C.amber : C.red;
+          return (
+            <div key={r.m} style={{ display: "flex", alignItems: "center", padding: "20px 0", fontSize: 32, borderBottom: i < TABLE.length - 1 ? `1px solid ${C.line}` : "none", opacity: o }}>
+              <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 18 }}>
+                <span style={{ width: 16, height: 16, borderRadius: 8, background: col }} />
+                <span style={{ fontFamily: MONO, fontSize: 30 }}>{SHORT[r.m]}</span>
+              </div>
+              <div style={{ width: 170, textAlign: "right", fontFamily: MONO, fontWeight: 800 }}>{pct(r.p1)}</div>
+              <div style={{ width: 170, textAlign: "right", fontFamily: MONO, fontWeight: 800 }}>{pct(r.pk)}</div>
+              <div style={{ width: 250, textAlign: "right", fontFamily: MONO }}>{pct(r.eff)}</div>
+              <div style={{ width: 250, textAlign: "right", fontFamily: MONO }}>{pct(r.rec)}</div>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ position: "absolute", left: 96, right: 96, top: 800, fontSize: 32, ...rise(f, 90) }}>
+        <span style={{ color: C.strong, fontWeight: 700 }}>Escalate</span> sent <b>35%</b> of turns to the strong model and <b>65%</b> to the fast one.
+      </div>
+      <div style={{ position: "absolute", left: 96, right: 96, bottom: 56, fontSize: 24, color: C.mute, ...rise(f, 20) }}>{NOTE}</div>
     </Scene>
   );
 };
@@ -258,6 +343,7 @@ const UI: React.FC = () => {
       <div style={{ opacity: swap }}>
         <Frame src="overview.png" width={1500} height={760} scroll={interpolate(f, [128, 175], [0, 40], clamp)} style={{ left: 210, top: 270 }} />
       </div>
+      <div style={{ position: "absolute", left: 210, bottom: 10, fontSize: 22, color: C.mute }}>{NOTE}</div>
     </Scene>
   );
 };
@@ -293,7 +379,9 @@ export const Launch: React.FC = () => {
       {seq(S.hook, <Hook />, "hook")}
       {seq(S.route, <Route />, "route")}
       {seq(S.harness, <Harness />, "harness")}
+      {seq(S.stats, <Stats />, "stats")}
       {seq(S.race, <Race />, "race")}
+      {seq(S.table, <Table />, "table")}
       {seq(S.ui, <UI />, "ui")}
       {seq(S.outro, <Outro />, "outro")}
     </AbsoluteFill>
