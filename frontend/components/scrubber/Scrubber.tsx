@@ -4,7 +4,7 @@ import { type ReactNode, useEffect } from "react";
 import { STATUS } from "@/lib/colors";
 import { useDashboard, useVisibleEvents } from "@/lib/store";
 import type { TraceEvent } from "@/lib/trace";
-import { cx } from "@/components/ui/primitives";
+import { CARD, cx } from "@/components/ui/primitives";
 
 const SPEEDS = [0.5, 1, 2, 4, 8];
 
@@ -73,8 +73,8 @@ function IconBtn({ onClick, label, children, primary, disabled }: { onClick: () 
       className={cx(
         "flex items-center justify-center rounded-lg transition disabled:opacity-30",
         primary
-          ? "h-9 w-9 bg-indigo-500 text-white shadow-[0_0_20px_rgb(99_102_241/0.45)] hover:bg-indigo-400"
-          : "h-8 w-8 bg-white/[0.04] text-zinc-300 ring-1 ring-white/[0.06] hover:bg-white/[0.08] hover:text-white",
+          ? "h-9 w-9 bg-sky-500 text-white hover:bg-sky-400"
+          : "h-8 w-8 text-zinc-400 hover:bg-white/[0.06] hover:text-white",
       )}
     >
       {children}
@@ -101,7 +101,7 @@ export function Scrubber() {
   const streaming = mode === "live" && (liveStatus === "streaming" || liveStatus === "connecting");
 
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-zinc-900/60 px-3 py-2.5 backdrop-blur">
+    <div className={cx(CARD, "flex items-center gap-4 px-5 py-3")}>
       <div className="flex items-center gap-1.5">
         <IconBtn label="Jump to start (Home)" onClick={() => setCursor(0)} disabled={!total}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M3 3h2v10H3zM13 3v10L6 8z" /></svg>
@@ -151,7 +151,7 @@ export function Scrubber() {
           style={{ ["--progress" as string]: `${progress}%` }}
           aria-label="Event cursor"
         />
-        <div className="mt-0.5 flex justify-between font-mono text-[10px] text-zinc-500">
+        <div className="mt-0.5 flex justify-between font-mono text-[11px] text-zinc-500">
           <span>
             event <span className="text-zinc-200">{cursor}</span>/{total}
             {current && (

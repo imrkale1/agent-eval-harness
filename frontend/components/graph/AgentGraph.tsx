@@ -286,7 +286,7 @@ function GraphLegend() {
       <Legend color={STATUS.model} label="▲ model error" />
       <Legend color={KIND_COLOR.agent} label="handoff" dashed />
       <label className="ml-1 flex cursor-pointer items-center gap-1.5 rounded-md bg-white/[0.03] px-1.5 py-0.5 ring-1 ring-white/5 hover:text-zinc-200">
-        <input type="checkbox" className="accent-indigo-500" checked={showUpcoming} onChange={(e) => setShowUpcoming(e.target.checked)} />
+        <input type="checkbox" className="accent-sky-500" checked={showUpcoming} onChange={(e) => setShowUpcoming(e.target.checked)} />
         show upcoming
       </label>
     </div>

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { STATUS } from "@/lib/colors";
 import { statusText } from "@/lib/format";
@@ -6,6 +7,9 @@ import type { FaultKind } from "@/lib/trace";
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(" ");
 }
+
+/** Card surface shared by every panel. */
+export const CARD = "rounded-xl border border-white/[0.07] bg-[#151518]";
 
 export function Panel({
   title,
@@ -23,23 +27,87 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section
-      className={cx(
-        "flex min-h-0 flex-col rounded-2xl border border-white/[0.06] bg-zinc-900/50 shadow-[0_1px_0_0_rgb(255_255_255/0.03)_inset,0_20px_40px_-20px_rgb(0_0_0/0.6)] backdrop-blur",
-        className,
-      )}
-    >
+    <section className={cx("flex min-h-0 flex-col", CARD, className)}>
       {(title || actions) && (
-        <header className="flex items-center gap-3 border-b border-white/[0.05] px-4 py-2.5">
+        <header className="flex items-center gap-3 px-5 pb-2 pt-4">
           <div className="min-w-0 flex-1">
-            {title && <h2 className="truncate text-[13px] font-semibold tracking-wide text-zinc-200">{title}</h2>}
-            {subtitle && <p className="truncate text-[11px] text-zinc-500">{subtitle}</p>}
+            {title && <h2 className="truncate text-[15px] font-semibold text-zinc-100">{title}</h2>}
+            {subtitle && <p className="truncate text-[12px] text-zinc-500">{subtitle}</p>}
           </div>
           {actions}
         </header>
       )}
       <div className={cx("min-h-0 flex-1", bodyClassName)}>{children}</div>
     </section>
+  );
+}
+
+/** Page title, one-line subtitle and an optional action on the right. */
+export function PageHeader({ title, subtitle, action }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-[28px] font-semibold tracking-tight text-white">{title}</h1>
+        {subtitle && <p className="mt-0.5 text-[13px] text-zinc-500">{subtitle}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/** Small segmented control (e.g. "5m / 30m / 1h" style tabs). */
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: T;
+  options: readonly { value: T; label: ReactNode }[];
+  onChange: (v: T) => void;
+  label: string;
+}) {
+  return (
+    <div className="flex gap-1" role="tablist" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="tab"
+          aria-selected={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={cx(
+            "rounded-md px-3 py-1 text-[13px] transition",
+            o.value === value ? "bg-sky-400/10 font-medium text-sky-300" : "text-zinc-400 hover:text-zinc-200",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Link-style action with a trailing arrow ("View results →"). */
+export function ArrowLink({ children, onClick, href }: { children: ReactNode; onClick?: () => void; href?: string }) {
+  const cls = "inline-flex items-center gap-1.5 text-[13.5px] font-medium text-sky-400 hover:text-sky-300";
+  const arrow = (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+      <path d="M3 8h10M9 4l4 4-4 4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+  if (href)
+    return (
+      <Link href={href} className={cls}>
+        {children}
+        {arrow}
+      </Link>
+    );
+  return (
+    <button type="button" onClick={onClick} className={cls}>
+      {children}
+      {arrow}
+    </button>
   );
 }
 
@@ -122,8 +190,8 @@ export function EmptyState({ children }: { children: ReactNode }) {
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
     <div className="min-w-0" title={hint}>
-      <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">{label}</div>
-      <div className="truncate font-mono text-sm text-zinc-100">{value}</div>
+      <div className="truncate text-[15px] font-semibold text-zinc-100">{value}</div>
+      <div className="text-[12px] text-zinc-500">{label}</div>
     </div>
   );
 }

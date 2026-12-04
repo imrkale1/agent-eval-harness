@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { OpenTraceButton } from "@/components/AppShell";
 import { ArchetypeHeatmap } from "@/components/leaderboard/ArchetypeHeatmap";
 import { ReliabilityScatter } from "@/components/leaderboard/ReliabilityScatter";
 import { SummaryTable, TaskTable } from "@/components/leaderboard/tables";
-import { Panel } from "@/components/ui/primitives";
+import { CARD, PageHeader, Panel, Segmented, cx } from "@/components/ui/primitives";
 import { modelColor } from "@/lib/colors";
 import { fmtPct, fmtSec, fmtUsd } from "@/lib/format";
 import { useDashboard } from "@/lib/store";
@@ -23,18 +24,18 @@ function best(rows: SummaryRow[], f: (r: SummaryRow) => number | null, dir: "max
 
 function Kpi({ label, row, value, models }: { label: string; row: SummaryRow | null; value: string; models: readonly string[] }) {
   return (
-    <div className="rounded-2xl border border-white/[0.06] bg-zinc-900/50 px-4 py-3 backdrop-blur">
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">{label}</div>
+    <div className={cx(CARD, "px-6 py-5")}>
+      <div className="text-[13px] text-zinc-500">{label}</div>
       {row ? (
         <>
-          <div className="mt-1 flex items-center gap-2">
+          <div className="mt-2 text-[26px] font-semibold leading-none text-white">{value}</div>
+          <div className="mt-2 flex items-center gap-2 text-[13.5px] text-zinc-300">
             <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: modelColor(row.model, models) }} />
-            <span className="truncate font-mono text-[15px] font-semibold text-white">{row.model}</span>
+            <span className="truncate">{row.model}</span>
           </div>
-          <div className="font-mono text-[12px] text-zinc-400">{value}</div>
         </>
       ) : (
-        <div className="mt-1 text-sm text-zinc-600">—</div>
+        <div className="mt-2 text-[26px] text-zinc-600">—</div>
       )}
     </div>
   );
@@ -43,6 +44,7 @@ function Kpi({ label, row, value, models }: { label: string; row: SummaryRow | n
 export default function LeaderboardPage() {
   const report = useDashboard((s) => s.report);
   const trace = useDashboard((s) => s.trace);
+  const [costAxis, setCostAxis] = useState<"latency" | "cost">("latency");
   const summary = useMemo(() => report?.summary ?? [], [report]);
   const leaderboard = report?.leaderboard ?? [];
   const models = useMemo(() => {
@@ -53,8 +55,11 @@ export default function LeaderboardPage() {
 
   if (!report) {
     return (
-      <div className="flex h-[50vh] items-center justify-center rounded-2xl border border-dashed border-white/10 text-sm text-zinc-500">
-        No report loaded yet. Load a trace or finish a live run.
+      <div className="space-y-6">
+        <PageHeader title="Leaderboard" subtitle="How the models compare across every task." action={<OpenTraceButton />} />
+        <div className={cx(CARD, "flex h-[40vh] items-center justify-center text-sm text-zinc-500")}>
+          No report loaded yet. Open a trace or finish a live run.
+        </div>
       </div>
     );
   }
@@ -67,41 +72,50 @@ export default function LeaderboardPage() {
   const tasks = new Set(leaderboard.map((r) => r.task)).size;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-white">Leaderboard</h1>
-          <p className="text-[12px] text-zinc-500">
-            {summary.length} models · {tasks} tasks · {trace?.trials_per_task ?? "k"} trials each · graded on final world state · run {report.id}
-          </p>
-        </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Leaderboard"
+        subtitle={`${summary.length} models · ${tasks} tasks · ${trace?.trials_per_task ?? "k"} trials each · graded on final world state`}
+        action={<OpenTraceButton />}
+      />
+
+      <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+        <Kpi label={`Most reliable (${kKey})`} row={mostReliable} value={mostReliable ? fmtPct(passKValue(mostReliable)) : ""} models={models} />
+        <Kpi label="Fastest (avg latency)" row={fastest} value={fastest ? fmtSec(fastest.avg_latency_s) : ""} models={models} />
+        <Kpi label="Cheapest per success" row={cheapest} value={cheapest ? fmtUsd(cheapest.cost_per_success_usd) : ""} models={models} />
+        <Kpi label="Best fault recovery" row={recovery} value={recovery ? fmtPct(recovery.recovery_rate) : ""} models={models} />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label={`most reliable (${kKey})`} row={mostReliable} value={mostReliable ? fmtPct(passKValue(mostReliable)) : ""} models={models} />
-        <Kpi label="fastest (avg latency)" row={fastest} value={fastest ? fmtSec(fastest.avg_latency_s) : ""} models={models} />
-        <Kpi label="cheapest per success" row={cheapest} value={cheapest ? fmtUsd(cheapest.cost_per_success_usd) : ""} models={models} />
-        <Kpi label="best fault recovery" row={recovery} value={recovery ? fmtPct(recovery.recovery_rate) : ""} models={models} />
-      </div>
-
-      <Panel title="Summary" subtitle="One row per model across all tasks · sorted by pass^k">
+      <Panel title="Summary" subtitle={`One row per model, sorted by ${kKey}`} bodyClassName="pb-2">
         <SummaryTable rows={summary} models={models} />
       </Panel>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title={`Reliability vs latency`} subtitle={`${kKey} against average trial latency`} className="h-[340px]">
-          <ReliabilityScatter rows={summary} models={models} metric="latency" />
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <Panel
+          title="Reliability trade-off"
+          subtitle={`${kKey} against ${costAxis === "latency" ? "average latency" : "cost per success"}`}
+          actions={
+            <Segmented
+              label="Trade-off axis"
+              value={costAxis}
+              onChange={setCostAxis}
+              options={[
+                { value: "latency", label: "Latency" },
+                { value: "cost", label: "Cost" },
+              ]}
+            />
+          }
+          className="h-[380px]"
+          bodyClassName="px-2 pb-2"
+        >
+          <ReliabilityScatter rows={summary} models={models} metric={costAxis} />
         </Panel>
-        <Panel title={`Reliability vs cost`} subtitle={`${kKey} against cost per successful task`} className="h-[340px]">
-          <ReliabilityScatter rows={summary} models={models} metric="cost" />
+        <Panel title="By archetype" subtitle="pass@1 per stress archetype" bodyClassName="pb-2">
+          <ArchetypeHeatmap rows={summary} models={models} />
         </Panel>
       </div>
 
-      <Panel title="Archetype × model" subtitle="pass@1 per stress archetype">
-        <ArchetypeHeatmap rows={summary} models={models} />
-      </Panel>
-
-      <Panel title="Per task" subtitle="One row per (task, model)">
+      <Panel title="Per task" subtitle="One row per task and model" bodyClassName="pb-2">
         <TaskTable rows={leaderboard} models={models} />
       </Panel>
     </div>

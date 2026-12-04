@@ -121,7 +121,7 @@ export function SpanTimeline() {
                   onClick={() => selectSpan(selectedSpanId === full.id ? null : full.id)}
                   className={cx(
                     "group flex h-[22px] cursor-pointer items-center border-b border-white/[0.025] hover:bg-white/[0.03]",
-                    selectedSpanId === full.id && "bg-indigo-500/10",
+                    selectedSpanId === full.id && "bg-sky-500/10",
                   )}
                 >
                   <div
@@ -172,7 +172,7 @@ export function SpanTimeline() {
             })}
             {/* time cursor */}
             <div className="pointer-events-none absolute inset-y-0 flex" style={{ left: LABEL_W, right: 16 }}>
-              <div className="absolute inset-y-0 w-px bg-indigo-400/80 shadow-[0_0_8px_rgb(129_140_248)]" style={{ left: pct(now) }} />
+              <div className="absolute inset-y-0 w-px bg-sky-400/80 shadow-[0_0_8px_rgb(56_189_248)]" style={{ left: pct(now) }} />
             </div>
           </div>
         </div>

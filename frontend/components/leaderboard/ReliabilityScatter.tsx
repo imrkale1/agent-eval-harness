@@ -90,7 +90,7 @@ export function ReliabilityScatter({
               }}
             />
             {points.map((p) => (
-              <Scatter key={p.model} name={p.model} data={[p]} fill={modelColor(p.model, models)} stroke="#0b0c10" strokeWidth={2}>
+              <Scatter key={p.model} name={p.model} data={[p]} fill={modelColor(p.model, models)} stroke="#151518" strokeWidth={2}>
                 <LabelList dataKey="model" position="top" offset={10} fill="#d4d4d8" fontSize={10.5} fontFamily="var(--font-mono)" />
               </Scatter>
             ))}

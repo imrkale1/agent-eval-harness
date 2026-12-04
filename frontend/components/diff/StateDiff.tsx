@@ -121,7 +121,7 @@ export function StateDiff() {
           <div className="flex items-center gap-2">
             {view === "rows" && (
               <label className="flex cursor-pointer items-center gap-1 text-[10.5px] text-zinc-400">
-                <input type="checkbox" className="accent-indigo-500" checked={onlyChanges} onChange={(e) => setOnlyChanges(e.target.checked)} />
+                <input type="checkbox" className="accent-sky-500" checked={onlyChanges} onChange={(e) => setOnlyChanges(e.target.checked)} />
                 only changes
               </label>
             )}

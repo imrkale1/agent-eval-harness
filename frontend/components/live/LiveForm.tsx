@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { API_URL, fetchJson, startLiveRun, stopLiveRun } from "@/lib/live";
 import { useDashboard } from "@/lib/store";
-import { cx } from "@/components/ui/primitives";
+import { CARD, cx } from "@/components/ui/primitives";
 
 const FALLBACK_MODELS = ["mock-good", "mock-naive"];
 
@@ -48,13 +48,13 @@ export function LiveForm() {
   };
   const stop = () => stopLiveRun();
 
-  const inputCls = "w-full rounded-md bg-black/40 px-2 py-1.5 font-mono text-[11.5px] text-zinc-200 ring-1 ring-white/10 focus:outline-none focus:ring-indigo-400/60";
+  const inputCls = "w-full rounded-md bg-black/40 px-2 py-1.5 font-mono text-[11.5px] text-zinc-200 ring-1 ring-white/10 focus:outline-none focus:ring-sky-400/60";
 
   return (
-    <div className="space-y-3 rounded-xl border border-rose-400/15 bg-gradient-to-b from-rose-500/[0.06] to-transparent p-3">
+    <div className={cx(CARD, "space-y-3 p-5")}>
       <div className="flex items-center gap-2">
         <span className={cx("h-2 w-2 rounded-full", running ? "animate-pulse bg-rose-400" : "bg-zinc-600")} />
-        <span className="text-[12px] font-semibold text-zinc-100">Live run</span>
+        <span className="text-[15px] font-semibold text-zinc-100">Run settings</span>
         <span
           className={cx(
             "ml-auto rounded px-1.5 py-0.5 font-mono text-[9.5px]",
@@ -108,7 +108,7 @@ export function LiveForm() {
                   onClick={() => setPicked((cur) => (on ? cur.filter((x) => x !== m) : [...cur, m]))}
                   className={cx(
                     "rounded-md px-1.5 py-0.5 font-mono text-[10.5px] ring-1 transition",
-                    on ? "bg-indigo-500/20 text-indigo-100 ring-indigo-400/50" : "bg-black/30 text-zinc-500 ring-white/10 hover:text-zinc-300",
+                    on ? "bg-sky-500/20 text-sky-100 ring-sky-400/50" : "bg-black/30 text-zinc-500 ring-white/10 hover:text-zinc-300",
                   )}
                 >
                   {m}
@@ -135,7 +135,7 @@ export function LiveForm() {
           />
         </label>
         <label className="flex cursor-pointer items-center gap-1.5 pb-1.5 text-[11px] text-zinc-300" title="Replay simulated timings in real time">
-          <input type="checkbox" className="accent-indigo-500" checked={pace} onChange={(e) => setPace(e.target.checked)} disabled={running} />
+          <input type="checkbox" className="accent-sky-500" checked={pace} onChange={(e) => setPace(e.target.checked)} disabled={running} />
           pace (real-time)
         </label>
       </div>
@@ -149,7 +149,7 @@ export function LiveForm() {
           type="button"
           onClick={start}
           disabled={!spec || chosenModels.length === 0}
-          className="w-full rounded-lg bg-gradient-to-r from-rose-500 to-indigo-500 py-2 text-[12px] font-semibold text-white shadow-[0_0_24px_rgb(244_63_94/0.35)] transition hover:brightness-110 disabled:opacity-40"
+          className="w-full rounded-lg bg-sky-500 py-2 text-[13px] font-semibold text-white transition hover:bg-sky-400 disabled:opacity-40"
         >
           ▶ Start live run
         </button>

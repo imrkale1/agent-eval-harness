@@ -113,7 +113,7 @@ function PassKStrip({ pk }: { pk: Record<string, Metric> }) {
         const v = pk[k] ?? 0;
         return (
           <span key={k} className="flex h-5 w-2.5 items-end rounded-sm bg-white/5">
-            <span className="block w-full rounded-sm bg-indigo-400" style={{ height: `${Math.max(v * 100, v > 0 ? 8 : 0)}%` }} />
+            <span className="block w-full rounded-sm bg-sky-400" style={{ height: `${Math.max(v * 100, v > 0 ? 8 : 0)}%` }} />
           </span>
         );
       })}

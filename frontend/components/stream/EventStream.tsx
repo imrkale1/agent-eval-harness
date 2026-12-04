@@ -104,17 +104,17 @@ function MessageItem({ ev, tree }: { ev: ChatMessageEvent; tree: SpanTree }) {
       <div
         className={cx(
           "max-w-[92%] rounded-xl px-3 py-2 text-[12px] leading-relaxed",
-          user ? "rounded-tl-sm bg-zinc-800/70 text-zinc-200 ring-1 ring-white/5" : "rounded-tr-sm bg-indigo-500/15 text-indigo-50 ring-1 ring-indigo-400/25",
+          user ? "rounded-tl-sm bg-zinc-800/70 text-zinc-200 ring-1 ring-white/5" : "rounded-tr-sm bg-sky-500/15 text-sky-50 ring-1 ring-sky-400/25",
         )}
       >
         <div className="mb-0.5 flex items-center gap-1.5 text-[9.5px] font-semibold uppercase tracking-wider">
-          <span className={user ? "text-zinc-400" : "text-indigo-300"}>{user ? "user" : "assistant"}</span>
+          <span className={user ? "text-zinc-400" : "text-sky-300"}>{user ? "user" : "assistant"}</span>
           {agent && <span className="font-normal normal-case text-zinc-500">· {agent.startAttrs.role ?? agent.name}</span>}
           <span className="ml-auto font-mono font-normal normal-case text-zinc-600">{ev.t.toFixed(2)}s</span>
         </div>
         <div className={cx("whitespace-pre-wrap", !expanded && long && "line-clamp-4")}>{text || <em className="text-zinc-500">(empty)</em>}</div>
         {long && (
-          <button type="button" className="mt-1 text-[10.5px] text-indigo-300 hover:underline" onClick={() => setExpanded((x) => !x)}>
+          <button type="button" className="mt-1 text-[10.5px] text-sky-300 hover:underline" onClick={() => setExpanded((x) => !x)}>
             {expanded ? "show less" : "show more"}
           </button>
         )}
@@ -175,7 +175,7 @@ function SpanItem({ span, tree, selected, onSelect }: { span: SpanNode; tree: Sp
         onClick={onSelect}
         className={cx(
           "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 font-mono text-[10.5px] text-zinc-500 hover:bg-white/[0.03]",
-          selected && "bg-indigo-500/10 ring-1 ring-indigo-400/30",
+          selected && "bg-sky-500/10 ring-1 ring-sky-400/30",
         )}
       >
         <span style={{ color: KIND_COLOR.llm }}>✦</span>
@@ -211,7 +211,7 @@ function SpanItem({ span, tree, selected, onSelect }: { span: SpanNode; tree: Sp
       className={cx(
         "cursor-pointer space-y-1.5 rounded-lg border bg-zinc-950/60 p-2 transition-colors",
         errored ? (span.fault === "injected" ? "border-amber-500/25" : "border-rose-500/25") : "border-white/[0.06]",
-        selected && "ring-2 ring-indigo-400/50",
+        selected && "ring-2 ring-sky-400/50",
       )}
     >
       <div className="flex items-center gap-2">

@@ -2,18 +2,22 @@
 
 A Next.js dashboard that replays and live-streams benchmark runs. It reads the `trace.json` contract in [`../docs/TRACE_FORMAT.md`](../docs/TRACE_FORMAT.md).
 
-**Replay** (`/`)
-- trial picker grouped by task and model, with pass/fail badges
+A left sidebar switches between four views:
+
+**Overview** (`/`): headline result, one card per model (pass^k, pass@1, a pass/fail bar per task, latency and cost per success), a per-archetype bar chart, and a task checklist that opens any result in Replay.
+
+**Replay** (`/replay`)
+- task / model / trial selector with pass/fail marks
 - agent & tool graph (React Flow): orchestrator → worker handoffs, parallel fan-out, injected faults vs model errors
 - time-travel scrubber: play, step, or scrub through every event
-- span timeline with tokens and tok/s per model turn
 - event stream: messages, tool arguments and results, status pills
-- grader panel: assertions, trajectory metrics, handoff fidelity, blame attribution
-- world-state diff: rows added, removed or changed by the run
+- tabs for the grader (assertions, trajectory metrics, handoff fidelity, blame), the span timeline, and the world-state diff
 
-**Leaderboard** (`/leaderboard`): per-model summary, pass^k vs latency and vs cost scatter plots, archetype × model heatmap.
+**Leaderboard** (`/leaderboard`): best-model cards, per-model summary, pass^k vs latency/cost scatter, archetype × model heatmap, per-task table.
 
-When the trace comes from the offline mock models, a banner says the runs are **simulated**, because their latency, token and cost figures are synthetic.
+**Live run**: the Replay view fed by the backend's SSE stream (see below).
+
+When the trace comes from the offline mock models, the status line at the bottom says the data is **simulated**, because their latency, token and cost figures are synthetic.
 
 ## Run locally
 
@@ -23,7 +27,7 @@ npm run dev          # http://localhost:3000, replays public/trace.json
 ```
 
 Other ways to load data:
-- **Open trace…** (header button): load any `trace.json` from disk.
+- **Open trace** (button at the top right): load any `trace.json` from disk.
 - `?trace=/path.json`: load a different same-origin file from `public/`.
 
 ### Generate a new trace
@@ -38,7 +42,7 @@ Swap in real models (`--models ergo claude-sonnet-5-5 ...`) once API keys are se
 
 ## Live mode
 
-Start the backend's SSE server, then switch the dashboard to **Live**:
+Start the backend's SSE server, then pick **Live run** in the sidebar:
 
 ```bash
 cd ../backend && .venv/bin/uvicorn server:app --port 8000
@@ -61,8 +65,10 @@ npx serve out        # preview the export
 ## Structure
 
 ```
-app/                 routes: / (replay), /leaderboard
+app/                 routes: / (overview), /replay, /leaderboard
 components/
+  overview/          status banner, model cards, archetype chart, task checklist
+  picker/            task / model / trial selector
   graph/             React Flow agent & tool graph (dagre layout)
   scrubber/          time-travel controls
   timeline/          span Gantt

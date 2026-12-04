@@ -1,65 +1,48 @@
 "use client";
 
-import { GraderPanel } from "@/components/grader/GraderPanel";
-import { AgentGraph } from "@/components/graph/AgentGraph";
-import { LiveForm } from "@/components/live/LiveForm";
-import { TrialPicker } from "@/components/picker/TrialPicker";
-import { Scrubber } from "@/components/scrubber/Scrubber";
-import { EventStream } from "@/components/stream/EventStream";
-import { SpanTimeline } from "@/components/timeline/SpanTimeline";
-import { StateDiff } from "@/components/diff/StateDiff";
-import { TrialHeader } from "@/components/TrialHeader";
+import { useMemo } from "react";
+import { OpenTraceButton } from "@/components/AppShell";
+import { ArchetypeChart, ModelCard, StatusBanner, TaskChecks } from "@/components/overview/Overview";
+import { CARD, PageHeader, cx } from "@/components/ui/primitives";
 import { useDashboard } from "@/lib/store";
 
-export default function ReplayPage() {
-  const mode = useDashboard((s) => s.mode);
-  const hasTrial = useDashboard((s) => s.selectedRunId !== null);
+export default function OverviewPage() {
+  const report = useDashboard((s) => s.report);
+  const trace = useDashboard((s) => s.trace);
   const trialCount = useDashboard((s) => s.trialOrder.length);
+  const summary = useMemo(() => report?.summary ?? [], [report]);
+  const leaderboard = useMemo(() => report?.leaderboard ?? [], [report]);
+  const models = useMemo(() => {
+    const ms = trace?.models ? [...trace.models] : [];
+    for (const r of summary) if (!ms.includes(r.model)) ms.push(r.model);
+    return ms;
+  }, [trace, summary]);
+  const tasks = new Set(leaderboard.map((r) => r.task)).size;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[290px_minmax(0,1fr)]">
-      <aside className="space-y-3 lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-88px)] lg:self-start lg:overflow-y-auto lg:pr-1">
-        {mode === "live" && <LiveForm />}
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Trials</h2>
-          <span className="font-mono text-[10.5px] text-zinc-600">{trialCount}</span>
-        </div>
-        <TrialPicker />
-        <p className="px-1 text-[10.5px] leading-relaxed text-zinc-600">
-          <kbd className="rounded bg-white/5 px-1">space</kbd> play/pause · <kbd className="rounded bg-white/5 px-1">←</kbd>
-          <kbd className="ml-0.5 rounded bg-white/5 px-1">→</kbd> step · <kbd className="rounded bg-white/5 px-1">shift</kbd> ×10
-        </p>
-      </aside>
+    <div className="space-y-6">
+      <PageHeader title="Overview" subtitle="Your benchmark run, at a glance." action={<OpenTraceButton />} />
 
-      <div className="min-w-0 space-y-4">
-        {!hasTrial ? (
-          <div className="flex h-[50vh] items-center justify-center rounded-2xl border border-dashed border-white/10 text-sm text-zinc-500">
-            {mode === "live" ? "Start a live run to stream trials here." : "No trial selected."}
+      {!report ? (
+        <div className={cx(CARD, "flex h-[40vh] items-center justify-center text-sm text-zinc-500")}>
+          No report loaded yet. Open a trace or finish a live run.
+        </div>
+      ) : (
+        <>
+          <StatusBanner summary={summary} tasks={tasks} trials={trialCount} k={trace?.trials_per_task ?? "k"} />
+
+          <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
+            {summary.map((row) => (
+              <ModelCard key={row.model} row={row} tasks={leaderboard.filter((r) => r.model === row.model)} models={models} />
+            ))}
           </div>
-        ) : (
-          <>
-            <TrialHeader />
-            <Scrubber />
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
-              <div className="h-[520px]">
-                <AgentGraph />
-              </div>
-              <div className="h-[520px]">
-                <EventStream />
-              </div>
-            </div>
-            <SpanTimeline />
-            <div className="grid gap-4 lg:grid-cols-2">
-              <div className="h-[440px]">
-                <GraderPanel />
-              </div>
-              <div className="h-[440px]">
-                <StateDiff />
-              </div>
-            </div>
-          </>
-        )}
-      </div>
+
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+            <ArchetypeChart rows={leaderboard} models={models} />
+            <TaskChecks rows={leaderboard} models={models} />
+          </div>
+        </>
+      )}
     </div>
   );
 }
