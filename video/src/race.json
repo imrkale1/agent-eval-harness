@@ -1,0 +1,101 @@
+{
+ "models": [
+  "mock-good",
+  "mock-naive",
+  "system:escalate:mock-naive:mock-good",
+  "system:strong:mock-naive:mock-good",
+  "system:fast:mock-naive:mock-good"
+ ],
+ "tasks": [
+  {
+   "id": "booking_faults_v1",
+   "title": "Book a clinic slot through validation, empty-result and rate-limit errors"
+  },
+  {
+   "id": "crm_bloat_v1",
+   "title": "Change an account's billing contact in a 78-tool CRM"
+  },
+  {
+   "id": "expense_audit_v1",
+   "title": "Expense report audit: mixed lookups and policy judgment"
+  },
+  {
+   "id": "gdpr_handoff_v1",
+   "title": "GDPR erasure across three specialist workers"
+  },
+  {
+   "id": "refund_chain_v1",
+   "title": "Prorated refund with audit log"
+  },
+  {
+   "id": "refund_policy_guard_v1",
+   "title": "Refund request outside the policy window"
+  },
+  {
+   "id": "staging_ambiguity_v1",
+   "title": "\"Delete the staging database\" when three exist"
+  },
+  {
+   "id": "warehouse_fanout_v1",
+   "title": "Cheapest landed cost across 5 warehouses"
+  }
+ ],
+ "rounds": [
+  {
+   "mock-good": 3,
+   "mock-naive": 0,
+   "system:escalate:mock-naive:mock-good": 3,
+   "system:strong:mock-naive:mock-good": 3,
+   "system:fast:mock-naive:mock-good": 0
+  },
+  {
+   "mock-good": 3,
+   "mock-naive": 0,
+   "system:escalate:mock-naive:mock-good": 0,
+   "system:strong:mock-naive:mock-good": 3,
+   "system:fast:mock-naive:mock-good": 0
+  },
+  {
+   "mock-good": 3,
+   "mock-naive": 0,
+   "system:escalate:mock-naive:mock-good": 0,
+   "system:strong:mock-naive:mock-good": 3,
+   "system:fast:mock-naive:mock-good": 0
+  },
+  {
+   "mock-good": 3,
+   "mock-naive": 0,
+   "system:escalate:mock-naive:mock-good": 3,
+   "system:strong:mock-naive:mock-good": 3,
+   "system:fast:mock-naive:mock-good": 0
+  },
+  {
+   "mock-good": 3,
+   "mock-naive": 0,
+   "system:escalate:mock-naive:mock-good": 3,
+   "system:strong:mock-naive:mock-good": 3,
+   "system:fast:mock-naive:mock-good": 0
+  },
+  {
+   "mock-good": 3,
+   "mock-naive": 0,
+   "system:escalate:mock-naive:mock-good": 0,
+   "system:strong:mock-naive:mock-good": 3,
+   "system:fast:mock-naive:mock-good": 0
+  },
+  {
+   "mock-good": 3,
+   "mock-naive": 0,
+   "system:escalate:mock-naive:mock-good": 0,
+   "system:strong:mock-naive:mock-good": 3,
+   "system:fast:mock-naive:mock-good": 0
+  },
+  {
+   "mock-good": 3,
+   "mock-naive": 0,
+   "system:escalate:mock-naive:mock-good": 0,
+   "system:strong:mock-naive:mock-good": 3,
+   "system:fast:mock-naive:mock-good": 0
+  }
+ ]
+}
