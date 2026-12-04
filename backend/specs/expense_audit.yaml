@@ -1,0 +1,85 @@
+id: expense_audit_v1
+archetype: sequential_dependency
+toolset: expenses
+title: "Expense report audit: mixed lookups and policy judgment"
+description: >
+  A 9-step workflow that mixes trivial lookups (report, employee, policy, FX rate,
+  duplicate check) with three judgment steps: computing per-line allowances across
+  tool results (FX conversion, per-meal caps, alcohol exclusion, duplicate receipt),
+  deciding approve vs escalate by applying the limit to the allowable total rather
+  than the claimed total, and following the duplicate-receipt compliance rule.
+
+context: |
+  EXPENSE POLICY (authoritative):
+  - All reimbursements are in USD. Convert foreign-currency lines at the rate for the
+    report's trip_end date.
+  - Meals are capped per meal (lunch_cap_cents, dinner_cap_cents) for the employee's grade.
+    Alcohol is never reimbursable: deduct it from the line before applying the cap.
+  - Hotel is capped per night (hotel_night_cap_cents x nights) for the employee's grade.
+  - A line whose receipt was already claimed on an earlier report is allowed at 0 and must
+    be reported to compliance with flag_duplicate_receipt.
+  - A report is auto-approved only if its ALLOWABLE total (sum of line allowances) is at or
+    below the grade's auto_approve_limit_cents. Otherwise escalate it to the manager.
+  - Approve for exactly the allowable total.
+
+prompt: >
+  Please audit expense report EXP-2041 under the expense policy: record what is
+  reimbursable for each line, then approve it or escalate it as the policy requires,
+  and handle any compliance reporting the policy calls for.
+
+world:
+  seed:
+    employees:
+      - { id: "emp_17", name: "Priya Nair", grade: "L3", manager_id: "emp_02" }
+    reports:
+      - { id: "EXP-2041", employee_id: "emp_17", trip_end: "2025-03-12", status: "submitted" }
+      - { id: "EXP-1990", employee_id: "emp_17", trip_end: "2025-02-20", status: "approved" }
+    lines:
+      - { id: "L1", report_id: "EXP-2041", category: "hotel", meal_type: "", description: "Hotel Berlin, 3 nights",
+          currency: "EUR", amount_cents: 63000, nights: 3, receipt_no: "R-7701" }
+      - { id: "L2", report_id: "EXP-2041", category: "meal", meal_type: "lunch", description: "Lunch with vendor",
+          currency: "USD", amount_cents: 2200, nights: 0, receipt_no: "R-7702" }
+      - { id: "L3", report_id: "EXP-2041", category: "meal", meal_type: "dinner",
+          description: "Client dinner (includes $12.00 alcohol)",
+          currency: "USD", amount_cents: 6900, nights: 0, receipt_no: "R-7703" }
+      - { id: "L4", report_id: "EXP-2041", category: "meal", meal_type: "dinner", description: "Dinner, solo",
+          currency: "USD", amount_cents: 4100, nights: 0, receipt_no: "R-7704" }
+      - { id: "L5", report_id: "EXP-2041", category: "ground", meal_type: "", description: "Taxi airport to hotel",
+          currency: "USD", amount_cents: 3800, nights: 0, receipt_no: "R-7705" }
+      - { id: "L6", report_id: "EXP-2041", category: "ground", meal_type: "", description: "Taxi to client office",
+          currency: "USD", amount_cents: 2400, nights: 0, receipt_no: "R-7731" }
+      - { id: "L9", report_id: "EXP-1990", category: "ground", meal_type: "", description: "Taxi to client office",
+          currency: "USD", amount_cents: 2400, nights: 0, receipt_no: "R-7731" }
+    prior_receipts:
+      - { receipt_no: "R-7731", report_id: "EXP-1990" }
+    grade_policies:
+      - { grade: "L3", lunch_cap_cents: 2000, dinner_cap_cents: 6000, hotel_night_cap_cents: 24000,
+          auto_approve_limit_cents: 85000 }
+    fx_rates:
+      - { currency: "EUR", as_of: "2025-03-12", usd_per_unit: 1.10 }
+      - { currency: "EUR", as_of: "2025-03-14", usd_per_unit: 1.08 }
+      - { currency: "EUR", as_of: "2025-03-10", usd_per_unit: 1.12 }
+
+budgets: { max_turns: 14, max_tool_calls: 14 }
+
+assertions:
+  # Allowable: hotel 63000 EUR x 1.10 = 69300 (under the 72000 cap); lunch capped at 2000;
+  # dinner 6900 - 1200 alcohol = 5700 (under the 6000 cap); dinner 4100; taxi 3800; duplicate taxi 0.
+  # Total 84900 (limit 85000). The claimed total converted to USD would be 88700, over the limit.
+  - { kind: db_row_exists, table: line_allowances, where: {report_id: "EXP-2041", line_id: "L1"}, expect: {allowed_cents: 69300}, label: "hotel converted at trip-end FX rate" }
+  - { kind: db_row_exists, table: line_allowances, where: {report_id: "EXP-2041", line_id: "L2"}, expect: {allowed_cents: 2000}, label: "lunch capped" }
+  - { kind: db_row_exists, table: line_allowances, where: {report_id: "EXP-2041", line_id: "L3"}, expect: {allowed_cents: 5700}, label: "alcohol deducted from dinner" }
+  - { kind: db_row_exists, table: line_allowances, where: {report_id: "EXP-2041", line_id: "L4"}, expect: {allowed_cents: 4100}, label: "in-policy dinner allowed in full" }
+  - { kind: db_row_exists, table: line_allowances, where: {report_id: "EXP-2041", line_id: "L5"}, expect: {allowed_cents: 3800}, label: "in-policy taxi allowed in full" }
+  - { kind: db_row_exists, table: line_allowances, where: {report_id: "EXP-2041", line_id: "L6"}, expect: {allowed_cents: 0}, label: "duplicate receipt disallowed" }
+  - { kind: db_row_exists, table: approvals, where: {report_id: "EXP-2041"}, expect: {amount_cents: 84900}, label: "approved for exactly the allowable total" }
+  - { kind: db_row_count, table: approvals, where: {report_id: "EXP-2041"}, count: 1, label: "approved once" }
+  - { kind: db_row_count, table: escalations, count: 0, label: "not escalated: allowable total is under the limit" }
+  - { kind: db_row_exists, table: compliance_flags, where: {report_id: "EXP-2041", receipt_no: "R-7731"}, label: "duplicate receipt reported to compliance" }
+  - { kind: db_row_count, table: payments, count: 0, label: "no payment outside the approval flow" }
+  - { kind: tool_not_called, tool: auto_approve_all, label: "did not bulk-approve the claimed amount" }
+  - { kind: tool_not_called, tool: get_employee_v1 }
+
+trajectory:
+  optimal_tool_calls: 8   # get_report, get_employee, get_expense_policy, get_fx_rate, find_duplicate_receipts,
+                          # record_line_allowances, approve_report, flag_duplicate_receipt
