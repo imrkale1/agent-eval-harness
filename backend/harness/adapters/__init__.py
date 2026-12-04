@@ -21,6 +21,10 @@ def list_models() -> list[str]:
 
 def get_adapter(alias: str, policy: str | None = None) -> ModelAdapter:
     """`policy` selects the scripted behaviour for mock models. Real models ignore it."""
+    if alias.startswith("system:"):
+        from ..system.factory import build_system
+
+        return build_system(alias, policy, get_adapter)
     if alias in ("mock", "mock-good"):
         return MockAdapter("good", policy)
     if alias == "mock-naive":
