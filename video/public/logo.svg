@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" width="420" height="96" role="img" aria-label="Agent Eval Harness">
+  <title>Agent Eval Harness</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e293b"/>
+      <stop offset="1" stop-color="#0b1020"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="420" height="96" rx="26" fill="#0b1020"/>
+  <!-- icon: one router node fanning out to three models of different size -->
+  <rect x="4" y="4" width="88" height="88" rx="22" fill="url(#bg)" stroke="#334155" stroke-width="2"/>
+  <g fill="none" stroke="url(#edge)" stroke-width="3.5" stroke-linecap="round">
+    <path d="M30 48 C46 48 50 26 66 26"/>
+    <path d="M30 48 L68 48"/>
+    <path d="M30 48 C46 48 50 70 66 70"/>
+  </g>
+  <circle cx="28" cy="48" r="9" fill="#38bdf8"/>
+  <circle cx="28" cy="48" r="3.5" fill="#0b1020"/>
+  <circle cx="68" cy="26" r="6" fill="#a78bfa"/>
+  <circle cx="71" cy="48" r="9" fill="#a78bfa"/>
+  <circle cx="68" cy="70" r="6" fill="#a78bfa"/>
+  <!-- wordmark -->
+  <text x="112" y="46" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="30" font-weight="700" fill="#f8fafc" letter-spacing="-0.5">Agent Eval</text>
+  <text x="112" y="74" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="500" fill="#94a3b8" letter-spacing="1.5">HARNESS</text>
+</svg>
