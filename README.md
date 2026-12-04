@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.svg" alt="Agent Eval Harness" width="420"></p>
+
 # Agent Eval Harness
 
 Benchmark **tool calling and multi-agent orchestration** across LLMs: Amazon Ergo, Claude, GPT, and open-weight models. Each run is graded on the **final state of a sandboxed world**, not on matching an exact tool-call script.
@@ -14,6 +16,34 @@ The pipeline:
 - FastAPI server that streams span events over SSE
 - an offline `MockAdapter` (profiles `good` / `naive`), so you can run everything without API keys
 - `LiteLLMAdapter` for real models (Bedrock, Anthropic, OpenAI, OpenRouter, vLLM)
+
+## Showcase
+
+The screenshots below come from a real harness run on the **offline mock models**: 5 contestants, 8 tasks, 3 trials each (120 graded trials). No API keys were used, so latency and tokens are simulated and the results show how the harness grades and compares, not how any real model performs.
+
+| Contestant | What it is | pass@1 / pass^3 |
+|---|---|---|
+| `mock-good` | scripted agent that solves every task correctly | 100% |
+| `mock-naive` | scripted agent that makes each task's characteristic mistake | 0% |
+| `system:strong:mock-naive:mock-good` | routed system that always picks the strong tier | 100% |
+| `system:escalate:mock-naive:mock-good` | routed system: strong model to plan and after a tool error, fast model otherwise | 38% |
+| `system:fast:mock-naive:mock-good` | routed system that always picks the fast tier | 0% |
+
+`system:escalate` rescues the tasks that fail loudly (rate limits, handoffs) but misses silent mistakes such as the arithmetic in `expense_audit`. An error-based rule is not a difficulty signal, which is what the decision nodes in `harness/system/` are meant to supply.
+
+**Leaderboard**: summary, reliability trade-off and pass rate by archetype.
+
+![Leaderboard](docs/screenshots/leaderboard.png)
+
+**Replay**: step through every turn, tool call and injected fault of one trial (here a 429 on `book_appointment`).
+
+![Replay](docs/screenshots/replay.png)
+
+**Overview**: one card per contestant with a pass/fail bar per task.
+
+![Overview](docs/screenshots/overview.png)
+
+The dashboard lives in `frontend/` (PR in review). Run `npm run dev` there to replay any `trace.json`.
 
 ## How it works
 
