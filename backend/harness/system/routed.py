@@ -30,6 +30,7 @@ class RoutedAdapter(ModelAdapter):
         turn = self.tiers[choice].complete(messages, tools)
         turn.latency_s += decision.latency_s
         turn.cost_usd += decision.cost_usd
+        turn.route = choice
         self.routes.append({"choice": choice, "confidence": decision.confidence})
         return turn
 

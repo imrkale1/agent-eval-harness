@@ -64,6 +64,8 @@ Each trial has its own clock: `t` is seconds since that trial started. Mock runs
 
 All events also carry `seq, run_id, t`.
 
+`llm` span `span_end` attrs include `route` (e.g. `"fast"` or `"strong"`) **only** when the model is a routed system (`system:<router>:<fast>:<strong>`). Plain models omit it.
+
 ### Span kinds and nesting
 
 ```

@@ -32,6 +32,7 @@ class AssistantTurn:
     ttft_s: float | None = None
     cost_usd: float = 0.0
     simulated: bool = False  # True for MockAdapter timings
+    route: str | None = None  # tier chosen by a RoutedAdapter (system track); None for plain models
 
     def to_message(self) -> dict[str, Any]:
         """Render as an OpenAI-style assistant message for the conversation history."""
