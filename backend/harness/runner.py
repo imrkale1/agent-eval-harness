@@ -83,7 +83,7 @@ def run_trial(spec: dict[str, Any], model: str, trial: int, world: World,
         "output_tokens": totals["output_tokens"],
         "cost_usd": round(totals["cost_usd"], 6),
         # For simulated runs, latency is the simulated model + tool time.
-        "latency_s": round(tel.now() if model.startswith("mock") else wall, 4),
+        "latency_s": round(tel.now() if "mock" in model else wall, 4),
         "steps": [asdict(s) for s in traj.all_steps()],
         "world_before": before,
         "world_after": world.snapshot(),

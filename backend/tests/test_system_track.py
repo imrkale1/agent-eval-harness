@@ -87,3 +87,22 @@ class TestRoutedAdapter(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRunnerWiring(unittest.TestCase):
+    def test_system_alias_runs_through_runner(self):
+        from harness.runner import run_trial
+
+        spec = load_spec(SPECS / "refund_chain.yaml")
+        ts = get_toolset(spec["toolset"])
+        world = World(ts.schema, spec["world"]["seed"])
+        good = run_trial(spec, "system:escalate:mock-good:mock-good", 1, world)
+        self.assertTrue(good["passed"])
+        bad = run_trial(spec, "system:fast:mock-naive:mock-good", 1, world)
+        self.assertFalse(bad["passed"])
+
+    def test_bad_alias_rejected(self):
+        from harness.adapters import get_adapter
+
+        with self.assertRaises(KeyError):
+            get_adapter("system:nope:a:b", "x")
