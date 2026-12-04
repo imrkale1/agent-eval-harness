@@ -142,9 +142,10 @@ def run_agent(
         traj.cost_usd += out.cost_usd
         traj.model_latency_s += out.latency_s
         tok_s = round(out.output_tokens / out.latency_s, 1) if out.latency_s else None
+        extra = {"route": out.route} if out.route else {}  # only routed systems record a route
         tel.end(llm_span, input_tokens=out.input_tokens, output_tokens=out.output_tokens,
                 latency_s=out.latency_s, tok_s=tok_s, n_tool_calls=len(out.tool_calls),
-                simulated=out.simulated)
+                simulated=out.simulated, **extra)
         if out.text:
             tel.message(llm_span, "assistant", out.text)
         messages.append(out.to_message())

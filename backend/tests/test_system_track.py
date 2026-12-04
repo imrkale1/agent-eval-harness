@@ -106,3 +106,19 @@ class TestRunnerWiring(unittest.TestCase):
 
         with self.assertRaises(KeyError):
             get_adapter("system:nope:a:b", "x")
+
+
+class TestRouteInTrace(unittest.TestCase):
+    def test_routed_run_records_route_on_llm_span_ends(self):
+        from harness.runner import run_trial
+
+        spec = load_spec(SPECS / "refund_chain.yaml")
+        ts = get_toolset(spec["toolset"])
+        world = World(ts.schema, spec["world"]["seed"])
+        routed = run_trial(spec, "system:escalate:mock-good:mock-good", 1, world)
+        routes = [e["attrs"]["route"] for e in routed["events"]
+                  if e["type"] == "span_end" and "route" in e.get("attrs", {})]
+        self.assertGreater(len(routes), 0)
+        self.assertTrue(set(routes) <= {"fast", "strong"})
+        plain = run_trial(spec, "mock-good", 1, world)
+        self.assertFalse(any("route" in e.get("attrs", {}) for e in plain["events"]))
