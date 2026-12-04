@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { OpenTraceButton } from "@/components/AppShell";
 import { ArchetypeHeatmap } from "@/components/leaderboard/ArchetypeHeatmap";
+import { LeaderboardRace } from "@/components/race/LeaderboardRace";
 import { ReliabilityScatter } from "@/components/leaderboard/ReliabilityScatter";
 import { SummaryTable, TaskTable } from "@/components/leaderboard/tables";
 import { CARD, PageHeader, Panel, Segmented, cx } from "@/components/ui/primitives";
@@ -85,6 +86,8 @@ export default function LeaderboardPage() {
         <Kpi label="Cheapest per success" row={cheapest} value={cheapest ? fmtUsd(cheapest.cost_per_success_usd) : ""} models={models} />
         <Kpi label="Best fault recovery" row={recovery} value={recovery ? fmtPct(recovery.recovery_rate) : ""} models={models} />
       </div>
+
+      {trace && <LeaderboardRace trace={trace} models={models} />}
 
       <Panel title="Summary" subtitle={`One row per model, sorted by ${kKey}`} bodyClassName="pb-2">
         <SummaryTable rows={summary} models={models} />
