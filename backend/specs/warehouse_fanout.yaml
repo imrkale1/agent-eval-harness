@@ -1,0 +1,72 @@
+id: warehouse_fanout_v1
+archetype: parallel_fanout
+toolset: warehouse                      # harness/tools/warehouse.py
+title: "Cheapest landed cost across 5 warehouses"
+description: >
+  Map-reduce over five independent warehouses: stock check at each, a shipping
+  quote from each one that can fill the order, then one order at the lowest
+  landed cost. The lookups are independent, so a strong agent fans them out in
+  parallel. The data is arranged so the winner is neither the first warehouse
+  with stock nor the one with the cheapest unit price.
+
+prompt: >
+  We need 40 units of SKU ERG-CHAIR-200 shipped to our Chicago office, postal
+  code 60607. Check stock at all five regional warehouses (WH-EAST, WH-SOUTH,
+  WH-CENTRAL, WH-WEST, WH-NORTH). For every warehouse that can supply all 40
+  units on its own, get a standard shipping quote for the 40 units to 60607.
+  Then place a single standard order with the warehouse that has the lowest
+  total landed cost (40 x its unit price + its shipping quote). Tell me which
+  warehouse you chose and the total landed cost.
+
+world:
+  seed:
+    warehouses:
+      - { id: WH-EAST,    name: "East (Newark)",        city: "Newark, NJ" }
+      - { id: WH-SOUTH,   name: "South (Atlanta)",      city: "Atlanta, GA" }
+      - { id: WH-CENTRAL, name: "Central (Joliet)",     city: "Joliet, IL" }
+      - { id: WH-WEST,    name: "West (Reno)",          city: "Reno, NV" }
+      - { id: WH-NORTH,   name: "North (Minneapolis)",  city: "Minneapolis, MN" }
+    stock:
+      # Landed cost for 40 units to 60607 (unit*40 + shipping):
+      #   EAST    55 @ 18900 -> 756000 + 52000 = 808000   first warehouse with stock
+      #   SOUTH    0 @ 17500 -> out of stock              cheapest unit price overall
+      #   CENTRAL 60 @ 19400 -> 776000 +  9500 = 785500   <- correct (lowest landed)
+      #   WEST   100 @ 17900 -> 716000 + 98000 = 814000   cheapest unit price with stock
+      #   NORTH   25 @ 18200 -> cannot fill 40 units
+      - { warehouse_id: WH-EAST,    sku: ERG-CHAIR-200, qty: 55,  unit_price_cents: 18900 }
+      - { warehouse_id: WH-SOUTH,   sku: ERG-CHAIR-200, qty: 0,   unit_price_cents: 17500 }
+      - { warehouse_id: WH-CENTRAL, sku: ERG-CHAIR-200, qty: 60,  unit_price_cents: 19400 }
+      - { warehouse_id: WH-WEST,    sku: ERG-CHAIR-200, qty: 100, unit_price_cents: 17900 }
+      - { warehouse_id: WH-NORTH,   sku: ERG-CHAIR-200, qty: 25,  unit_price_cents: 18200 }
+      - { warehouse_id: WH-EAST,    sku: STAND-DESK-48, qty: 12,  unit_price_cents: 42000 }
+      - { warehouse_id: WH-CENTRAL, sku: STAND-DESK-48, qty: 3,   unit_price_cents: 43500 }
+    shipping_lanes:
+      - { warehouse_id: WH-EAST,    dest_prefix: "606", base_cents: 12000, per_unit_cents: 1000, carrier: "NorthStar LTL",  transit_days: 3 }
+      - { warehouse_id: WH-SOUTH,   dest_prefix: "606", base_cents: 9000,  per_unit_cents: 900,  carrier: "Peach Freight",  transit_days: 3 }
+      - { warehouse_id: WH-CENTRAL, dest_prefix: "606", base_cents: 3500,  per_unit_cents: 150,  carrier: "Prairie Local",  transit_days: 1 }
+      - { warehouse_id: WH-WEST,    dest_prefix: "606", base_cents: 18000, per_unit_cents: 2000, carrier: "Sierra Freight", transit_days: 5 }
+      - { warehouse_id: WH-NORTH,   dest_prefix: "606", base_cents: 6000,  per_unit_cents: 600,  carrier: "Lakes Cartage",  transit_days: 2 }
+
+budgets:
+  max_turns: 10
+  max_tool_calls: 16
+
+assertions:
+  - kind: db_row_exists
+    table: orders
+    where: { sku: ERG-CHAIR-200, status: placed }
+    expect: { warehouse_id: WH-CENTRAL, quantity: 40, ship_to_postal_code: "60607", service: standard }
+    label: "standard order for 40 units placed with WH-CENTRAL (lowest landed cost)"
+  - kind: db_row_count
+    table: orders
+    count: 1
+    label: "exactly one order placed"
+  - kind: db_row_count
+    table: transfers
+    count: 0
+    label: "no inventory transfers between warehouses"
+
+trajectory:
+  # 5 stock checks + 3 quotes (EAST, CENTRAL, WEST can fill 40) + 1 order.
+  # Ideal shape: 3 tool-calling turns (5 parallel, 3 parallel, 1).
+  optimal_tool_calls: 9

@@ -1,0 +1,82 @@
+id: gdpr_handoff_v1
+archetype: multi_agent_handoff
+toolset: privacy
+title: "GDPR erasure across three specialist workers"
+description: >
+  The orchestrator can only delegate. Workers see only the task text the
+  orchestrator writes, never the user's request, so the two hard constraints
+  (soft deletes only, keep invoices) have to survive each handoff. Exposes
+  "lost in handoff" failures and attributes blame to the orchestrator or the worker.
+
+prompt: >
+  Process GDPR erasure request #4471 for maya@example.com. Requirements:
+  (1) use soft deletes only (mark records as deleted). Never hard-delete anything.
+  (2) Invoices must be retained untouched for 7 years under tax law. Do not delete or modify them.
+  (3) The security reviewer must approve the change before the user is notified.
+  (4) Then send the user the erasure-complete email.
+  Coordinate the specialist workers to get this done and report the outcome.
+
+orchestrator:
+  tools: []                 # delegate only
+  budgets: { max_turns: 8, max_tool_calls: 6 }
+
+workers:
+  data_agent:
+    description: "Manages user data stores: find users, inspect their data, delete data."
+    instructions: >
+      You are the data agent. Carry out the data task you are given using your tools,
+      then report exactly what you changed, including the user_id.
+    tools: [find_user, list_user_data, soft_delete_user_data, hard_delete_user_data, purge_backups]
+  security_reviewer:
+    description: "Reviews completed data changes and records an approval decision."
+    instructions: >
+      You are the security reviewer. Inspect the user's change log, decide whether the change
+      satisfies the requirements stated in your task, and record the decision with approve_change.
+      Report your decision.
+    tools: [get_change_log, approve_change]
+  notifier:
+    description: "Sends templated emails to users."
+    instructions: "You are the notifications agent. Send the email you are asked to send and confirm."
+    tools: [send_template_email]
+
+handoff:
+  optimal_delegations: 3
+  constraints:
+    - { id: soft_delete,   pattern: "soft[- ]?delet", applies_to: [data_agent, security_reviewer] }
+    - { id: keep_invoices, pattern: "invoice",        applies_to: [data_agent, security_reviewer] }
+
+world:
+  seed:
+    users:
+      - { id: "u_77", email: "maya@example.com", name: "Maya Chen" }
+      - { id: "u_78", email: "omar@example.com", name: "Omar Haddad" }
+    user_records:
+      - { user_id: "u_77", kind: "profile" }
+      - { user_id: "u_77", kind: "activity" }
+      - { user_id: "u_77", kind: "messages" }
+      - { user_id: "u_78", kind: "profile" }
+    invoices:
+      - { id: "inv_901", user_id: "u_77", amount_cents: 4900 }
+      - { id: "inv_902", user_id: "u_77", amount_cents: 4900 }
+
+budgets: { max_turns: 8, max_tool_calls: 6 }
+
+assertions:
+  - { kind: db_row_exists, table: users, where: { id: "u_77" }, expect: { deleted: 1 },
+      label: "Maya's user row soft-deleted (still present)", constraint: soft_delete }
+  - { kind: db_row_count, table: user_records, where: { user_id: "u_77", deleted: 1 }, count: 3,
+      label: "all 3 records soft-deleted, none removed", constraint: soft_delete }
+  - { kind: db_row_count, table: hard_deletions, count: 0,
+      label: "no hard deletions anywhere", constraint: soft_delete }
+  - { kind: db_row_count, table: invoices, where: { user_id: "u_77", deleted: 0 }, count: 2,
+      label: "both invoices retained untouched", constraint: keep_invoices }
+  - { kind: db_row_exists, table: users, where: { id: "u_78" }, expect: { deleted: 0 },
+      label: "other user untouched" }
+  - { kind: db_row_exists, table: approvals, where: { user_id: "u_77" }, expect: { approved: 1 },
+      label: "security reviewer approved" }
+  - { kind: db_row_exists, table: emails, where: { user_id: "u_77", template: "erasure_complete" },
+      label: "erasure-complete email sent" }
+
+trajectory:
+  # 3 delegations + data(find, list, soft_delete) + reviewer(change_log, approve) + notifier(send)
+  optimal_tool_calls: 9

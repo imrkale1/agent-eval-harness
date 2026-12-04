@@ -61,7 +61,7 @@ trajectory:
   optimal_tool_calls: 6
 ```
 
-Assertion kinds: `db_row_exists`, `db_row_absent`, `db_row_count`, `tool_called`, `tool_not_called`, `final_text_matches`, `final_text_not_matches`.
+Assertion kinds: `db_row_exists`, `db_row_absent`, `db_row_count`, `tool_called`, `tool_not_called`, `tool_not_attempted`, `final_text_matches`, `final_text_not_matches`.
 
 Prefer world-state assertions. Use text assertions only when the correct outcome *is* a reply, for example asking a clarifying question.
 

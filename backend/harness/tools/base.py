@@ -89,6 +89,17 @@ class ToolRegistry:
     def schemas(self) -> list[dict[str, Any]]:
         return [t.schema() for t in self.tools.values()]
 
+    def subset(self, names: list[str]) -> "ToolRegistry":
+        """A view exposing only `names`, sharing this registry's world and fault script.
+        Used to give each multi-agent worker its own tools."""
+        unknown = [n for n in names if n not in self.tools]
+        if unknown:
+            raise KeyError(f"unknown tool(s) for subset: {unknown}")
+        view = ToolRegistry.__new__(ToolRegistry)
+        view.world, view._faults = self.world, self._faults
+        view.tools = {n: self.tools[n] for n in names}
+        return view
+
     def _next_fault(self, name: str, args: dict[str, Any]) -> dict[str, Any] | None:
         script = self._faults.get(name) or []
         for i, f in enumerate(script):

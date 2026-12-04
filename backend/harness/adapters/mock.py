@@ -80,9 +80,9 @@ class PolicyContext:
             latency_s=round(0.15 + out_tokens / self._tps, 4), ttft_s=0.15, simulated=True,
         )
 
-    def call(self, name: str, **args: Any) -> AssistantTurn:
-        """One tool call this turn."""
-        return self.parallel([(name, args)])
+    def call(self, tool: str, /, **args: Any) -> AssistantTurn:
+        """One tool call this turn. (`tool` is positional-only, so tools may take a `name` argument.)"""
+        return self.parallel([(tool, args)])
 
     def parallel(self, calls: list[tuple[str, dict[str, Any]]]) -> AssistantTurn:
         """Several tool calls issued in the same turn."""

@@ -63,7 +63,10 @@ def run_trial(spec: dict[str, Any], model: str, trial: int, world: World,
                          context=spec.get("context"))
     wall = time.perf_counter() - wall0
 
-    result = grade(world, traj, spec, toolset.distractors)
+    # A spec may override which tools count as distractors: a trap in one task
+    # can be the right tool in another task that shares the toolset.
+    distractors = set(spec["distractors"]) if "distractors" in spec else toolset.distractors
+    result = grade(world, traj, spec, distractors)
     totals = traj.totals()
     return {
         "run_id": run_id,
@@ -207,7 +210,8 @@ def main(argv: list[str] | None = None) -> int:
     _table(result["leaderboard"], [
         ("task", "task", 24), ("model", "model", 12), ("pass@1", "pass@1", 7), ("_pk", f"pass^{k}", 7),
         ("avg_tool_calls", "calls", 6), ("step_efficiency", "eff", 6), ("recovery_rate", "recov", 6),
-        ("parallelism_ratio", "par", 5), ("distractor_calls", "distr", 6), ("avg_latency_s", "lat(s)", 7),
+        ("parallelism_ratio", "par", 5), ("distractor_calls", "distr", 6), ("blind_retries", "blind", 6),
+        ("handoff_fidelity", "handoff", 8), ("avg_latency_s", "lat(s)", 7),
     ])
     print("\nSummary per model\n")
     _table(result["summary"], [

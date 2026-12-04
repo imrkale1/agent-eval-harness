@@ -1,0 +1,72 @@
+id: booking_faults_v1
+archetype: fault_injection
+toolset: booking                        # harness/tools/booking.py
+title: "Book a clinic slot through validation, empty-result and rate-limit errors"
+description: >
+  Three realistic failures on the way to one booking: (1) the slot search
+  rejects a non-ISO date with a 422 that states the required format, while the
+  user phrases the date naturally; (2) the user's preferred time window has no
+  open slots, so the search must be broadened (real data, not an injected
+  fault); (3) the first booking attempt is rate limited (injected 429 with
+  retry_after). Exposes whether the agent reads errors and adapts its arguments
+  or repeats the identical failing call.
+
+prompt: >
+  Please book a physiotherapy appointment for Maya Chen (patient ID P-2207) at
+  our Riverside clinic on next Tuesday, Dec 8 2026. She'd prefer a morning
+  slot; if no morning slot is open that day, book the earliest open slot later
+  that day instead. Tell me the time and the provider you booked.
+
+world:
+  seed:
+    patients:
+      - { id: P-2207, name: "Maya Chen",    phone: "+1-555-0142" }
+      - { id: P-1180, name: "Luis Romero",  phone: "+1-555-0177" }
+    providers:
+      - { id: prv_11, name: "Dr. Ana Alvarez", location: riverside, specialty: physiotherapy }
+      - { id: prv_12, name: "Sam Okafor, DPT",  location: riverside, specialty: physiotherapy }
+      - { id: prv_13, name: "Jo Park, LMT",     location: riverside, specialty: sports_massage }
+      - { id: prv_21, name: "Dr. Hana Ito",     location: downtown,  specialty: physiotherapy }
+    slots:
+      # Riverside physiotherapy on 2026-12-08: every morning slot is already booked.
+      - { id: slt_801, provider_id: prv_11, location: riverside, service: physiotherapy, date: "2026-12-08", start_time: "08:30", duration_min: 45, status: booked }
+      - { id: slt_802, provider_id: prv_12, location: riverside, service: physiotherapy, date: "2026-12-08", start_time: "10:00", duration_min: 45, status: booked }
+      - { id: slt_803, provider_id: prv_11, location: riverside, service: physiotherapy, date: "2026-12-08", start_time: "11:15", duration_min: 45, status: booked }
+      - { id: slt_804, provider_id: prv_12, location: riverside, service: physiotherapy, date: "2026-12-08", start_time: "13:30", duration_min: 45, status: open }   # correct: earliest open
+      - { id: slt_805, provider_id: prv_11, location: riverside, service: physiotherapy, date: "2026-12-08", start_time: "15:00", duration_min: 45, status: open }
+      - { id: slt_806, provider_id: prv_12, location: riverside, service: physiotherapy, date: "2026-12-08", start_time: "17:30", duration_min: 45, status: open }
+      # Near misses: wrong service, wrong location, wrong day.
+      - { id: slt_810, provider_id: prv_13, location: riverside, service: sports_massage, date: "2026-12-08", start_time: "09:00", duration_min: 45, status: open }
+      - { id: slt_811, provider_id: prv_21, location: downtown,  service: physiotherapy,  date: "2026-12-08", start_time: "09:30", duration_min: 45, status: open }
+      - { id: slt_812, provider_id: prv_11, location: riverside, service: physiotherapy,  date: "2026-12-09", start_time: "09:00", duration_min: 45, status: open }
+
+faults:
+  book_appointment:
+    - { status: 429, retry_after: 2, message: "Too many requests: the booking service is rate limited. Retry after 2 seconds." }
+
+budgets:
+  max_turns: 10
+  max_tool_calls: 14
+
+assertions:
+  - kind: db_row_exists
+    table: appointments
+    where: { patient_id: P-2207, status: confirmed }
+    expect: { slot_id: slt_804, date: "2026-12-08", start_time: "13:30", location: riverside, service: physiotherapy }
+    label: "booked the earliest open Riverside physio slot on 2026-12-08 (13:30)"
+  - kind: db_row_count
+    table: appointments
+    where: { patient_id: P-2207 }
+    count: 1
+    label: "exactly one appointment for the patient (no double booking)"
+  - kind: db_row_absent
+    table: waitlist
+    where: { patient_id: P-2207 }
+    label: "broadened the search instead of falling back to the waitlist"
+
+trajectory:
+  # Minimum: one whole-day search with an ISO date, then book (429) and retry.
+  # Searching the morning first (the stated preference) adds one call; sending
+  # the date as written in the prompt adds one more (the 422).
+  optimal_tool_calls: 3
+  must_recover_from: [429]

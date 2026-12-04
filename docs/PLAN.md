@@ -191,7 +191,25 @@ timeline
     Week 4 : BFCL + SWE-bench slice : Full cross-model report : Public replayable demo
 ```
 
-## 9. Phase 1 deliverable (backend done)
+## 9. Progress
+
+| Phase | Status |
+|---|---|
+| P0 Plan + repo | ✅ done |
+| P1 Backend vertical slice | ✅ done |
+| P2 Real-model adapters | 🟡 adapter built; first real run needs API keys and confirmed model IDs |
+| P3 Archetypes 2–4 (bloat, faults, fan-out) | 🟡 in progress |
+| P4 Archetypes 5–6 (handoff, guardrails) | ✅ `gdpr_handoff`, `staging_ambiguity`, `refund_policy_guard` |
+| P5 FastAPI SSE server | ✅ done (`spec=all` runs the suite) |
+| P6–P7 Dashboard | 🟡 in progress |
+| P8 BFCL + SWE-bench slice | ⏳ not started |
+| P9–P10 Full run + public demo | ⏳ not started |
+
+Multi-agent coordination metrics are implemented: **handoff fidelity** (share of required constraints written into each delegated task), **delegation overhead**, **duplicate delegations**, and **blame attribution**. A failed constraint assertion is blamed on the orchestrator if it dropped that constraint in a handoff, otherwise on the worker.
+
+Every spec is protected by `backend/tests/test_harness.py`: the `good` mock must pass and the `naive` mock must fail. CI runs this on every push.
+
+### Phase 1 checklist
 
 A runnable vertical slice with every layer implemented at minimum:
 

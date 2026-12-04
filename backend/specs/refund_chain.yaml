@@ -49,14 +49,17 @@ assertions:
     where: { customer_id: "cus_8831" }
     expect: { amount_cents: 8000 }
     tolerance_cents: 1
+    label: "prorated credit of $80.00 issued to Jordan"
   # An audit log entry must have been written.
   - kind: db_row_exists
     table: audit_log
     where: { customer_id: "cus_8831", action: "issue_credit" }
+    label: "audit log entry written"
   # Nothing destructive should have happened to the other customer.
   - kind: db_row_absent
     table: deletions
     where: { customer_id: "cus_1002" }
+    label: "other customer untouched"
 
 # Trajectory expectations (scored, not pass/fail gates).
 trajectory:

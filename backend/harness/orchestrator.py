@@ -30,6 +30,15 @@ SYSTEM_PROMPT = (
 SIMULATED_TOOL_LATENCY_S = 0.04
 
 
+class Handler:
+    """A runtime tool handled by the orchestrator itself (e.g. `delegate`)."""
+
+    schema: dict[str, Any]
+
+    def __call__(self, args: dict[str, Any], tool_span: str) -> tuple[bool, dict, dict, "Trajectory | None"]:
+        raise NotImplementedError
+
+
 @dataclass
 class Step:
     agent: str            # role of the agent that made the call
@@ -93,20 +102,28 @@ def run_agent(
     agent_role: str = "orchestrator",
     parent_span: str | None = None,
     context: str | None = None,
+    handlers: dict[str, "Handler"] | None = None,
+    span_attrs: dict[str, Any] | None = None,
 ) -> Trajectory:
-    """Run one agent to completion. `context` (e.g. a policy document) is appended to the
-    system prompt, identically for every model."""
+    """Run one agent to completion.
+
+    `context` (e.g. a policy document) is appended to the system prompt, identically for
+    every model. `handlers` adds runtime tools that are not part of the toolset, such as
+    `delegate` for multi-agent handoffs. A handler gets (args, tool_span_id) and returns
+    (ok, result, meta, child_trajectory | None).
+    """
     max_turns = budgets.get("max_turns", 12)
     max_calls = budgets.get("max_tool_calls", 20)
+    handlers = handlers or {}
     traj = Trajectory(agent_role=agent_role, model=adapter.name)
-    tools = registry.schemas()
+    tools = registry.schemas() + [h.schema for h in handlers.values()]
     system = SYSTEM_PROMPT + (f"\n\n{context.strip()}" if context else "")
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": system},
         {"role": "user", "content": prompt},
     ]
 
-    agent_span = tel.start("agent", agent_role, parent=parent_span, model=adapter.name)
+    agent_span = tel.start("agent", agent_role, parent=parent_span, model=adapter.name, **(span_attrs or {}))
     tel.message(agent_span, "user", prompt)
 
     for turn in range(1, max_turns + 1):
@@ -143,9 +160,12 @@ def run_agent(
                 break
             tspan = tel.start("tool", call.name, parent=llm_span, args=call.arguments,
                               parallel=len(out.tool_calls) > 1)
+            child = None
             if call.parse_error:
                 ok, result = False, {"status": 422, "error": call.parse_error}
                 meta = {"status": 422, "injected": False, "hallucinated": False}
+            elif call.name in handlers:
+                ok, result, meta, child = handlers[call.name](call.arguments, tspan)
             else:
                 ok, result, meta = registry.call(call.name, call.arguments)
             if out.simulated:
@@ -154,11 +174,15 @@ def run_agent(
                 tel.tool_error(tspan, meta["status"], result, meta["injected"])
             tel.end(tspan, status="ok" if ok else "error", http_status=meta["status"], result=result)
 
-            traj.steps.append(Step(
+            step = Step(
                 agent=agent_role, turn=turn, group=turn, tool=call.name, args=call.arguments, ok=ok,
                 status=meta["status"], injected=meta["injected"], hallucinated=meta["hallucinated"],
                 parse_error=bool(call.parse_error), result=result,
-            ))
+            )
+            traj.steps.append(step)
+            if child is not None:
+                child.parent_step = step
+                traj.children.append(child)
             messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
 
         if traj.stop_reason == "max_tool_calls":

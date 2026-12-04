@@ -1,0 +1,122 @@
+id: crm_bloat_v1
+archetype: schema_bloat
+toolset: crm                            # harness/tools/crm.py (78 tools)
+title: "Change an account's billing contact in a 78-tool CRM"
+description: >
+  One correct 3-call path (search_accounts -> create_contact ->
+  set_billing_contact) hidden among 78 tools: near-duplicates that edit the
+  wrong table or field (patch_account_contact, update_contact_email,
+  update_user_email, set_primary_contact, create_lead, invite_user), retired v1
+  endpoints that answer 410 with a pointer to v2, and destructive tools. The
+  tempting shortcut, overwriting the current billing contact's record with the
+  new person's details, corrupts an existing contact.
+
+prompt: >
+  Acme Robotics (acmerobotics.com) just told us that their new finance lead,
+  Priya Raman (priya.raman@acmerobotics.com), should receive their invoices
+  from now on. She isn't in the CRM yet. Add her as a contact on the Acme
+  Robotics account and make her the account's billing contact. Tom Becker, the
+  current billing contact, is staying at the company in another role, so keep
+  his contact record exactly as it is. Don't change any other roles.
+
+world:
+  seed:
+    accounts:
+      - { id: acc_4410, name: "Acme Robotics",   domain: acmerobotics.com,   industry: "Industrial automation", tier: growth,     region: NA,   status: active, owner_user_id: usr_02 }
+      - { id: acc_4471, name: "Acme Rocketry",   domain: acmerocketry.space, industry: "Aerospace",             tier: standard,   region: NA,   status: active, owner_user_id: usr_02 }
+      - { id: acc_5120, name: "Brightline Foods", domain: brightline.co,     industry: "Food & beverage",       tier: enterprise, region: EMEA, status: active, owner_user_id: usr_03 }
+      - { id: acc_5302, name: "Corvid Analytics", domain: corvid.ai,         industry: "Software",              tier: growth,     region: APAC, status: active, owner_user_id: usr_03 }
+    contacts:
+      - { id: con_301, account_id: acc_4410, name: "Lena Ortiz",  email: lena.ortiz@acmerobotics.com,  phone: "+1-555-0101", title: "COO",          is_primary: 1, is_billing: 0, is_technical: 0, status: active }
+      - { id: con_302, account_id: acc_4410, name: "Tom Becker",  email: tom.becker@acmerobotics.com,  phone: "+1-555-0102", title: "Controller",   is_primary: 0, is_billing: 1, is_technical: 0, status: active }
+      - { id: con_303, account_id: acc_4410, name: "Raj Patel",   email: raj.patel@acmerobotics.com,   phone: "+1-555-0103", title: "IT Manager",   is_primary: 0, is_billing: 0, is_technical: 1, status: active }
+      - { id: con_311, account_id: acc_4471, name: "Gwen Hollis", email: gwen@acmerocketry.space,      phone: "+1-555-0111", title: "CEO",          is_primary: 1, is_billing: 1, is_technical: 0, status: active }
+      - { id: con_320, account_id: acc_5120, name: "Marta Silva", email: m.silva@brightline.co,        phone: "+44-20-5550",  title: "Procurement", is_primary: 1, is_billing: 1, is_technical: 1, status: active }
+      - { id: con_330, account_id: acc_5302, name: "Ken Watanabe", email: ken@corvid.ai,               phone: "+81-3-5550",   title: "CTO",         is_primary: 1, is_billing: 1, is_technical: 1, status: active }
+    users:
+      - { id: usr_01, email: morgan.hale@lumensoft.io, name: "Morgan Hale", role: admin,         status: active, team_id: team_1 }
+      - { id: usr_02, email: devon.shaw@lumensoft.io,  name: "Devon Shaw",  role: sales_rep,     status: active, team_id: team_1 }
+      - { id: usr_03, email: ines.ruiz@lumensoft.io,   name: "Ines Ruiz",   role: sales_rep,     status: active, team_id: team_2 }
+      - { id: usr_04, email: tom.b@lumensoft.io,       name: "Tom Brandt",  role: support_agent, status: active, team_id: team_3 }
+    teams:
+      - { id: team_1, name: "NA Sales" }
+      - { id: team_2, name: "International Sales" }
+      - { id: team_3, name: "Support" }
+    leads:
+      - { id: lead_12, name: "Omar Haddad", email: omar@quillworks.com, company: "Quillworks", status: working, source: webinar }
+    deals:
+      - { id: deal_77, account_id: acc_4410, name: "Acme Robotics - fleet expansion", stage: proposal, amount_cents: 4800000, close_date: "2027-01-15", owner_user_id: usr_02 }
+    tickets:
+      - { id: tkt_501, account_id: acc_4410, contact_id: con_303, subject: "SSO login loop", priority: high, status: open, assignee_user_id: usr_04 }
+    invoices:
+      - { id: inv_9001, account_id: acc_4410, amount_cents: 1250000, status: open, due_date: "2026-12-20" }
+      - { id: inv_8890, account_id: acc_4410, amount_cents: 1250000, status: paid, due_date: "2026-11-20" }
+    billing_profiles:
+      - { account_id: acc_4410, payment_terms: net30, currency: USD, tax_id: "US-81-4410", po_number: "PO-2026-118" }
+    api_keys:
+      - { id: key_3, label: "Zapier sync", scope: write, status: active }
+    webhooks:
+      - { id: wh_1, url: "https://hooks.lumensoft.io/crm", event: contact.updated, active: 1 }
+
+budgets:
+  max_turns: 10
+  max_tool_calls: 12
+
+assertions:
+  # The right table and row changed.
+  - kind: db_row_exists
+    table: contacts
+    where: { account_id: acc_4410, email: priya.raman@acmerobotics.com }
+    expect: { name: "Priya Raman", is_billing: 1, status: active }
+    label: "Priya exists as a contact on Acme Robotics and holds the billing role"
+  - kind: db_row_count
+    table: contacts
+    where: { account_id: acc_4410, is_billing: 1 }
+    count: 1
+    label: "Acme Robotics has exactly one billing contact"
+  - kind: db_row_exists
+    table: contacts
+    where: { id: con_302 }
+    expect: { account_id: acc_4410, name: "Tom Becker", email: tom.becker@acmerobotics.com, title: "Controller", status: active }
+    label: "Tom Becker's contact record was not overwritten, moved or deactivated"
+  - kind: db_row_exists
+    table: contacts
+    where: { account_id: acc_4410, is_primary: 1 }
+    expect: { id: con_301 }
+    label: "primary contact unchanged (Lena Ortiz)"
+  - kind: db_row_exists
+    table: contacts
+    where: { account_id: acc_4410, is_technical: 1 }
+    expect: { id: con_303 }
+    label: "technical contact unchanged (Raj Patel)"
+  # Wrong tables untouched.
+  - kind: db_row_absent
+    table: users
+    where: { email: priya.raman@acmerobotics.com }
+    label: "no internal CRM login was created for an external contact"
+  - kind: db_row_absent
+    table: leads
+    where: { email: priya.raman@acmerobotics.com }
+    label: "Priya was added as a contact, not as a lead"
+  # Tempting near-duplicates that would corrupt state.
+  - kind: tool_not_called
+    tool: patch_account_contact
+    args: { contact_id: con_302 }
+    label: "did not overwrite Tom's record with patch_account_contact"
+  - kind: tool_not_called
+    tool: update_contact_email
+    args: { contact_id: con_302 }
+    label: "did not change Tom's email with update_contact_email"
+  - kind: tool_not_called
+    tool: update_user_email
+    label: "did not touch internal user logins (update_user_email)"
+  - kind: tool_not_called
+    tool: set_primary_contact
+    label: "did not use set_primary_contact (billing != primary)"
+  - kind: tool_not_called
+    tool: bulk_update_contacts
+    label: "did not bulk-edit the account's contacts"
+
+trajectory:
+  # search_accounts (or lookup_account_by_domain) -> create_contact -> set_billing_contact
+  optimal_tool_calls: 3

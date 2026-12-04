@@ -16,7 +16,7 @@ def refund_chain(ctx: PolicyContext, profile: str) -> AssistantTurn:
     ok, last = ctx.ok, ctx.last
 
     if "lookup_customer" not in ok:
-        email = re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", ctx.user_prompt).group(0)
+        email = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", ctx.user_prompt).group(0)
         return ctx.call("lookup_customer", email=email)
     cid = ok["lookup_customer"]["customer_id"]
 
