@@ -6,7 +6,9 @@ See **[docs/PLAN.md](docs/PLAN.md)** for the architecture, test archetypes, metr
 
 ## Status
 
-Phase 1, the vertical slice, works end-to-end:
+All six archetypes are implemented: **7 tasks**, each verified to separate a good agent from a naive one (see `backend/specs/`). Real-model runs, the dashboard, BFCL and SWE-bench are next, tracked in [GitHub Issues](../../issues). Contributors (and their Claude Code) should read [CLAUDE.md](CLAUDE.md) first.
+
+The pipeline:
 
 - task spec → per-trial sandbox (in-memory SQLite) → model adapter → agent loop → mock tools with fault injection → end-state grader → `report.json` + `trace.json`
 - FastAPI server that streams span events over SSE

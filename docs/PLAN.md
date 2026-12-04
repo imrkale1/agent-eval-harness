@@ -198,10 +198,10 @@ timeline
 | P0 Plan + repo | ✅ done |
 | P1 Backend vertical slice | ✅ done |
 | P2 Real-model adapters | 🟡 adapter built; first real run needs API keys and confirmed model IDs |
-| P3 Archetypes 2–4 (bloat, faults, fan-out) | 🟡 in progress |
+| P3 Archetypes 2–4 (bloat, faults, fan-out) | ✅ `crm_bloat` (78 tools), `booking_faults`, `warehouse_fanout` |
 | P4 Archetypes 5–6 (handoff, guardrails) | ✅ `gdpr_handoff`, `staging_ambiguity`, `refund_policy_guard` |
 | P5 FastAPI SSE server | ✅ done (`spec=all` runs the suite) |
-| P6–P7 Dashboard | 🟡 in progress |
+| P6–P7 Dashboard | 🟡 builds as a static export; browser check and commit pending |
 | P8 BFCL + SWE-bench slice | ⏳ not started |
 | P9–P10 Full run + public demo | ⏳ not started |
 
